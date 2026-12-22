@@ -1,20 +1,24 @@
-import { useEffect, useState } from 'react'
+import type { RouteObject } from 'react-router'
+import { Layout } from './Layout'
+import { ComparePage } from './pages/ComparePage'
+import { HistoryPage } from './pages/HistoryPage'
+import { NewSessionPage } from './pages/NewSessionPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { SessionPage } from './pages/SessionPage'
+import { SessionsPage } from './pages/SessionsPage'
+import { ShotPage } from './pages/ShotPage'
 
-type ApiState = 'checking' | 'connected' | 'unavailable'
-
-export function App() {
-  const [api, setApi] = useState<ApiState>('checking')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => setApi(response.ok ? 'connected' : 'unavailable'))
-      .catch(() => setApi('unavailable'))
-  }, [])
-
-  return (
-    <main>
-      <h1>Padel Form Analysis</h1>
-      <p>API: {api}</p>
-    </main>
-  )
-}
+export const routes: RouteObject[] = [
+  {
+    element: <Layout />,
+    children: [
+      { path: '/', element: <SessionsPage /> },
+      { path: '/new', element: <NewSessionPage /> },
+      { path: '/sessions/:id', element: <SessionPage /> },
+      { path: '/sessions/:id/shots/:number', element: <ShotPage /> },
+      { path: '/compare', element: <ComparePage /> },
+      { path: '/history', element: <HistoryPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]

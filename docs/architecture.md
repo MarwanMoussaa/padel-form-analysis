@@ -1,0 +1,44 @@
+# How the parts fit together
+
+```
+web app ──► backend (FastAPI) ──► data/app (videos, database)
+                  ▲
+                  │ Analysis
+             ml engine (not built yet)
+```
+
+## From video to report
+
+1. The web app creates a session with `POST /api/sessions`: what the video is, where the camera and the player are, and what to analyse.
+2. It sends the file with `PUT /api/sessions/{id}/video`. The backend saves it, reads its size, frame rate and length, and marks the session `queued`.
+3. **Still to build:** the engine picks up queued sessions, oldest first, and marks each one `processing`.
+4. The engine hands an `Analysis` to `save_analysis` in `backend/app/results.py`, which marks the session `ready`.
+5. The pages show it. They check a waiting session every 10 seconds.
+
+## What the engine must produce
+
+`Analysis` in `backend/app/schemas.py` is checked when it is created. The parts that are easy to get wrong:
+
+- **Positions in the picture** are fractions of the frame, from the top left.
+- **A track** covers one shot from backswing to follow-through. It has 17 COCO keypoints per frame, and `contact_frame` is the moment of contact. Two shots are compared by lining up that frame.
+- **Units** are listed beside each `MeasureKey`.
+- **`low` and `high`** are the good range for that player's shot. Leave them out where there is no right answer.
+- **`certainty: not_sure`** is for anything the camera angle can't settle.
+- **Fixes** are ordered from most to least important, and each lists the shots it was seen in. Leave out trivial ones.
+
+`backend/app/samples.py` builds complete examples.
+
+## Pages
+
+| Address | Page |
+|---|---|
+| `/` | Latest fixes and all sessions |
+| `/new` | Upload, and what to analyse |
+| `/sessions/{id}` | Every fix in order, shot timeline, shot list and court positions |
+| `/sessions/{id}/shots/{n}` | One shot: body and ball measurements against their good range |
+| `/compare` | Two shots side by side or on top of each other, and what changed |
+| `/history` | Each measurement over time, per shot type |
+
+## Towards the mobile app
+
+The backend does all the analysis and storage, so a mobile app is another client of the same API. `web/src/core` holds the API client, types, names and skeleton maths without React or browser pages, ready to move into a shared package when the mobile app starts.

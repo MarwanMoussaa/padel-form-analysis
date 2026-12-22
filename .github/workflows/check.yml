@@ -1,0 +1,61 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Development happens on Windows, and hosting will be on Linux
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install ffmpeg
+        run: ${{ runner.os == 'Windows' && 'choco install ffmpeg --no-progress -y' || 'sudo apt-get update && sudo apt-get install -y ffmpeg' }}
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run lint
+      - run: npm --prefix web test
+      - run: npm --prefix web run build
+      - name: Check that the API types match the backend
+        run: |
+          python -m pip install -e backend httpx2
+          python -m app.export_schema web/openapi.json
+          npm --prefix web run types
+          git diff --exit-code
+      - name: Build the preview with sample data
+        run: |
+          python -m app.record_preview web/src/demo/responses.json
+          npm --prefix web run build:preview

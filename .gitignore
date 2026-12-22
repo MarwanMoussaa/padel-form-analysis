@@ -36,3 +36,8 @@ dist/
 !.env.example
 .vscode/
 .idea/
+
+# Generated
+/web/openapi.json
+/web/src/demo/responses.json
+/web/dist-preview/

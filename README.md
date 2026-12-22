@@ -4,7 +4,7 @@ Computer vision analysis of padel technique from training clips and full matches
 
 Upload a clip or a match, choose what to analyse, and get every form fix that matters, ordered from most to least important, with side-by-side comparison and a history of your form over time.
 
-**Status:** project structure only. No video analysis is implemented yet.
+**Status:** the app's first pages work with real uploads and with sample data. No video analysis is implemented yet, so an uploaded video is saved and waits.
 
 ## Layout
 
@@ -13,7 +13,7 @@ Upload a clip or a match, choose what to analyse, and get every form fix that ma
 | `web/` | Web app (React, TypeScript, Vite) |
 | `backend/` | API (Python, FastAPI) |
 | `ml/` | Tracking, shot detection, training and accuracy checks |
-| `docs/` | Decisions and the licence log |
+| `docs/` | How the parts fit together, decisions and the licence log |
 | `scripts/` | Windows setup and check scripts |
 | `videos/`, `data/`, `models/` | Local footage, datasets and weights. Never committed |
 | `.tools/` | Local Python, Node, ffmpeg and download caches. Never committed |
@@ -38,16 +38,26 @@ Run the tests and builds:
 .\scripts\check.ps1
 ```
 
-Start the API and the web app in two windows, each after loading `env.ps1`:
+Start the app. It opens in the browser, and Ctrl+C stops it:
 
 ```powershell
-backend\.venv\Scripts\python -m uvicorn app.main:app --reload --app-dir backend
+.\scripts\start.ps1
 ```
+
+The first page offers sample data, so you can try every page without a video.
+
+After changing the backend's routes or `schemas.py`, update the web app's types:
 
 ```powershell
-npm --prefix web run dev
+.\scripts\types.ps1
 ```
 
-Then open http://localhost:5173.
+After changing `backend/app/models.py`, add a migration from the `backend` folder. The app applies it at the next start:
+
+```powershell
+.\.venv\Scripts\alembic revision --autogenerate -m "what changed"
+```
+
+Uploaded videos and the database are kept in `data/app`. Set `PADEL_DATA_DIR` to keep them somewhere else, or `PADEL_DATABASE_URL` to use PostgreSQL.
 
 A new machine needs Python 3.13, Node 26 and ffmpeg unpacked into `.tools\python`, `.tools\node` and `.tools\ffmpeg`.

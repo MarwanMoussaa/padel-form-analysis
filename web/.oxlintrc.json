@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "jsx-a11y", "typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/media-has-caption": "off"
+  },
+  "ignorePatterns": ["dist", "dist-preview", "src/core/api-schema.d.ts"],
+  "overrides": [
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react-*", "@tanstack/*", "../*", "*.css"],
+                "message": "core is shared with the later mobile app, so it stays free of React and the web app."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
