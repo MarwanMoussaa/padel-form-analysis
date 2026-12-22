@@ -20,6 +20,12 @@ Upload a clip or a match, choose what to analyse, and get every form fix that ma
 
 ## Working on it (Windows PowerShell)
 
+If Windows says that running scripts is disabled, allow them in the current window first:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+```
+
 Load the project tools into the current window. This changes nothing outside it:
 
 ```powershell
