@@ -1,0 +1,19 @@
+[project]
+name = "padel-form-analysis-backend"
+version = "0.1.0"
+description = "API for padel form analysis"
+requires-python = ">=3.13"
+dependencies = ["fastapi", "uvicorn[standard]"]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx2", "ruff"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
