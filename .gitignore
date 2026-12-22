@@ -1,0 +1,43 @@
+# Local tools and caches (see scripts/env.ps1)
+/.tools/
+
+# Footage shows other people, and models and datasets are large: never commit them
+/videos/
+/data/
+/models/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets and editor files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+
+# Generated
+/web/openapi.json
+/web/src/demo/responses.json
+/web/dist-preview/
