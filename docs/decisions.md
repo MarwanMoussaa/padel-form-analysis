@@ -9,5 +9,7 @@
 - **Videos are received as one raw stream, straight into `data/app`.** The usual form upload would first fill the temp folder on C:.
 - **Measurements the camera can't judge are marked "not sure".** They are listed apart, and never count towards history or a better or worse verdict.
 - **Sample data is made up and says so on every page.** It leaves the history as soon as a real result exists.
+- **One palette, with one meaning per colour.** It comes from the colours a padel court may have, and a test keeps other colours out. See [design.md](design.md).
+- **What a report shows is kept in its address.** Going back from a shot returns to the same list, fix and shot.
 - **`web/src/core` is kept free of React and the browser page**, so the mobile app can use it as it is.
 - **Not built yet:** the analysis itself, a job queue, accounts, hosting, resumable uploads and reference clips of top players.

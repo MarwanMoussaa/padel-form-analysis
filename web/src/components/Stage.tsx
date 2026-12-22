@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import {
   ARMS,
   ballTrail,
@@ -31,6 +31,8 @@ interface Props {
   court?: CourtMap | null
   video?: { url: string; contactTime: number }
   label: string
+  /** Laid over the picture. */
+  children?: ReactNode
 }
 
 /** Draws the body and ball of one or two shots, over the video or over the found court lines. */
@@ -66,6 +68,15 @@ export function Stage(props: Props) {
           />
         ))}
       </svg>
+      {/* A larger target for the play button, which keyboards and screen readers already have */}
+      <button
+        type="button"
+        className="stage-tap"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={playback.toggle}
+      />
+      {props.children}
     </div>
   )
 }

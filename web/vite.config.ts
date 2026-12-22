@@ -8,5 +8,6 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === 'preview' ? [react(), viteSingleFile()] : [react()],
   build: { outDir: mode === 'preview' ? 'dist-preview' : 'dist' },
   server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
-  test: { environment: 'jsdom', setupFiles: 'src/testing/setup.ts' },
+  // Without css, stylesheets reach the palette test empty
+  test: { environment: 'jsdom', setupFiles: 'src/testing/setup.ts', css: true },
 }))
