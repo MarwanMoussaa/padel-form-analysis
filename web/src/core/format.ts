@@ -19,6 +19,8 @@ export function formatDay(day: string, style: 'long' | 'short' = 'long'): string
   })
 }
 
+export const formatShare = (share: number) => `${Math.round(share * 100)}%`
+
 /** 75 becomes 1:15. */
 export function formatClock(seconds: number): string {
   const whole = Math.floor(seconds)

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { elbow, fix, shot, track } from '../testing/data'
 import { ApiError, createApi } from './api'
-import { compareMeasurements, shareBySession } from './compare'
+import { CHANGE_GROUPS, CHANGE_NAMES, compareMeasurements, shareBySession } from './compare'
 import { formatClock, parseDay, toDay } from './format'
 import { axisFor, formatRange, formatValue, rangeStatus } from './measures'
 import { alignTo, ballTrail, momentAt, playerCrop, trackRange } from './pose'
@@ -32,6 +32,11 @@ describe('measurements', () => {
 })
 
 describe('comparing two shots', () => {
+  it('lists every kind of change in one group', () => {
+    const grouped = CHANGE_GROUPS.flatMap(({ changes }) => changes)
+    expect(grouped.sort()).toEqual(Object.keys(CHANGE_NAMES).sort())
+  })
+
   it.each([
     [130, 150, 'now_good'],
     [150, 160, 'still_good'],
@@ -79,8 +84,8 @@ describe('shots', () => {
 
   it('ignores unclear values in the share', () => {
     const measurements = [elbow(150), elbow(100), elbow(10, 'not_sure')]
-    expect(shareInRange({ ...shots[0], measurements })).toBe(0.5)
-    expect(shareInRange({ ...shots[0], measurements: [elbow(10, 'not_sure')] })).toBeNull()
+    expect(shareInRange([{ ...shots[0], measurements }])).toBe(0.5)
+    expect(shareInRange([{ ...shots[0], measurements: [elbow(10, 'not_sure')] }])).toBeNull()
   })
 
   it('lists types by how often they occur', () => {

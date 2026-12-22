@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDay, parseDay } from '../core/format'
-import { axisFor, formatRange, formatValue, MEASURES } from '../core/measures'
+import { axisFor, formatRange, formatValue, MEASURES, rangeStatus } from '../core/measures'
 import type { MeasureHistory } from '../core/types'
+import { StatusTag } from './Status'
 
-const HEIGHT = 168
-const PAD = { top: 22, right: 16, bottom: 26, left: 16 }
+const HEIGHT = 150
+const PAD = { top: 14, right: 10, bottom: 26, left: 10 }
 
 /** One measurement over time: the average per session, with the good range shaded. */
 export function TrendChart({ measure }: { measure: MeasureHistory }) {
@@ -35,21 +36,19 @@ export function TrendChart({ measure }: { measure: MeasureHistory }) {
   const bandBottom = low == null ? HEIGHT - PAD.bottom : y(low)
   const shown = active ?? points.length - 1
   const point = points[shown]
-  // Keep the value clear of the line: below the point when the line comes down to it
-  const lineAbove = [points[shown - 1], points[shown + 1]].some(
-    (other) => other && y(other.average) < y(point.average) - 4,
-  )
-  const hasRoomBelow = y(point.average) + 26 < HEIGHT - PAD.bottom
-  const valueY = y(point.average) + (lineAbove && hasRoomBelow ? 24 : -12)
   const anchor = (i: number) => {
     if (x(i) < 60) return 'start'
     return x(i) > width - 60 ? 'end' : 'middle'
   }
 
   return (
-    <figure className="trend">
+    <figure className="card trend">
       <figcaption>
         <strong>{MEASURES[key].name}</strong>
+        <StatusTag
+          status={rangeStatus({ key, value: point.average, low, high, certainty: 'sure' })}
+        />
+        <b>{formatValue(key, point.average)}</b>
         <span>{range ? `Good range ${range}` : 'No target'}</span>
       </figcaption>
       <div ref={box}>
@@ -75,7 +74,7 @@ export function TrendChart({ measure }: { measure: MeasureHistory }) {
               width={width}
               y={bandTop}
               height={bandBottom - bandTop}
-              rx={4}
+              rx={6}
             />
           )}
           <line
@@ -109,9 +108,6 @@ export function TrendChart({ measure }: { measure: MeasureHistory }) {
               onBlur={() => setActive(null)}
             />
           ))}
-          <text className="value" x={x(shown)} y={valueY} textAnchor={anchor(shown)}>
-            {formatValue(key, point.average)}
-          </text>
           <text x={x(shown)} y={HEIGHT - 8} textAnchor={anchor(shown)}>
             {formatDay(point.recorded_on, 'short')}
             {point.in_range != null && `, ${point.in_range} of ${point.shots} in range`}

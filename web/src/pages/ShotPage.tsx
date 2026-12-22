@@ -1,11 +1,14 @@
 import { Link, useParams } from 'react-router'
+import { TryThis } from '../components/FixList'
 import { Icon } from '../components/Icon'
 import { MeasureList } from '../components/MeasureList'
-import { ErrorNote, Loading, SampleNote } from '../components/Notes'
+import { ErrorPage, Loading, SampleNote } from '../components/Notes'
+import { PageHead } from '../components/PageHead'
 import { ShotPlayer } from '../components/ShotPlayer'
+import { StatusTag } from '../components/Status'
 import { formatClock, formatDay } from '../core/format'
 import { MEASURES } from '../core/measures'
-import { bestShot, SHOT_NAMES } from '../core/shots'
+import { bestShot, countInRange, SHOT_NAMES } from '../core/shots'
 import type { SessionDetail, ShotSummary } from '../core/types'
 import { useSession } from '../queries'
 import { NotFoundPage } from './NotFoundPage'
@@ -14,7 +17,7 @@ export function ShotPage() {
   const { id, number } = useParams()
   const { data: session, error, refetch } = useSession(id)
 
-  if (error) return <ErrorNote error={error} retry={refetch} />
+  if (error) return <ErrorPage error={error} retry={refetch} />
   if (!session) return <Loading />
   const index = session.shots.findIndex((shot) => shot.number === Number(number))
   if (index < 0) return <NotFoundPage />
@@ -28,29 +31,29 @@ function ShotReport({ session, index }: { session: SessionDetail; index: number 
   const inGroup = (group: 'body' | 'ball') =>
     shot.measurements.filter((m) => MEASURES[m.key].group === group)
   const best = bestShot(session.shots, shot.type)
+  const { good, all } = countInRange([shot])
 
   return (
     <div className="page">
-      <header className="title">
-        <Link className="back" to={`/sessions/${session.id}`}>
-          <Icon name="left" />
-          {session.title}
-        </Link>
-        <h1>
-          {name}, shot {shot.number}
-        </h1>
-        <p>
-          {formatClock(shot.contact_time_s)} into the video, {formatDay(session.recorded_on)}
-          {shot.type_certainty === 'not_sure' && '. Not sure of the shot type'}
-        </p>
-        <nav className="neighbours" aria-label="Other shots">
-          <Neighbour session={session} shot={session.shots[index - 1]} direction="Previous" />
-          <Neighbour session={session} shot={session.shots[index + 1]} direction="Next" />
-        </nav>
-      </header>
+      <PageHead
+        title={`${name}, shot ${shot.number}`}
+        back={{
+          to: `/sessions/${session.id}?view=shots&shot=${shot.number}`,
+          label: session.title,
+        }}
+        actions={
+          <nav className="neighbours" aria-label="Other shots">
+            <Neighbour session={session} shot={session.shots[index - 1]} direction="Previous" />
+            <Neighbour session={session} shot={session.shots[index + 1]} direction="Next" />
+          </nav>
+        }
+      >
+        {formatClock(shot.contact_time_s)} into the video, {formatDay(session.recorded_on)}
+        {shot.type_certainty === 'not_sure' && '. Not sure of the shot type'}
+      </PageHead>
       {session.is_sample && <SampleNote />}
-      <div className="split report">
-        <div className="sticky">
+      <div className="report">
+        <div className="report-left">
           <ShotPlayer session={session} number={shot.number} />
           <div className="actions">
             <Link
@@ -69,18 +72,21 @@ function ShotReport({ session, index }: { session: SessionDetail; index: number 
             )}
           </div>
         </div>
-        <div>
-          <section>
+        <div className="report-right">
+          <section className="card">
             <h2>What to fix in this shot</h2>
+            {all > 0 && (
+              <p className="soft">
+                {good} of {all} measurements are in the good range.
+              </p>
+            )}
             {fixes.length === 0 && <p>Nothing that repeats in your other shots.</p>}
             <ol className="shot-fixes">
               {fixes.map((fix) => (
                 <li key={fix.title}>
-                  <strong>
-                    {fix.title}
-                    {fix.certainty === 'not_sure' && <em className="tag">Not sure</em>}
-                  </strong>
-                  <p>{fix.how}</p>
+                  <strong>{fix.title}</strong>
+                  {fix.certainty === 'not_sure' && <StatusTag status="not_sure" />}
+                  <TryThis how={fix.how} />
                 </li>
               ))}
             </ol>
@@ -102,8 +108,15 @@ interface NeighbourProps {
 function Neighbour({ session, shot, direction }: NeighbourProps) {
   if (!shot) return null
   return (
-    <Link to={`/sessions/${session.id}/shots/${shot.number}`} preventScrollReset>
-      {direction} shot
+    <Link
+      className="button plain"
+      to={`/sessions/${session.id}/shots/${shot.number}`}
+      preventScrollReset
+    >
+      {direction === 'Previous' && <Icon name="left" />}
+      {direction}
+      <span className="hidden"> shot</span>
+      {direction === 'Next' && <Icon name="right" />}
     </Link>
   )
 }

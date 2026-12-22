@@ -42,11 +42,17 @@ export function shotTypesIn(shots: ShotSummary[]): { type: ShotType; count: numb
     .sort((a, b) => b.count - a.count || SHOT_NAMES[a.type].localeCompare(SHOT_NAMES[b.type]))
 }
 
+/** How many of the clearly seen measurements are in the good range. */
+export function countInRange(shots: ShotSummary[]): { good: number; all: number } {
+  const statuses = shots.flatMap((shot) => shot.measurements.map(rangeStatus))
+  const good = statuses.filter((status) => status === 'good').length
+  return { good, all: good + statuses.filter((status) => status === 'off').length }
+}
+
 /** Share of the clearly seen measurements that are in the good range, or null if there are none. */
-export function shareInRange(shot: ShotSummary): number | null {
-  const statuses = shot.measurements.map(rangeStatus).filter((s) => s === 'good' || s === 'off')
-  if (statuses.length === 0) return null
-  return statuses.filter((status) => status === 'good').length / statuses.length
+export function shareInRange(shots: ShotSummary[]): number | null {
+  const { good, all } = countInRange(shots)
+  return all ? good / all : null
 }
 
 /** The shot of this type with the most measurements in the good range. */
@@ -55,7 +61,7 @@ export function bestShot(shots: ShotSummary[], type: ShotType): ShotSummary | un
     .filter((shot) => shot.type === type)
     .reduce<ShotSummary | undefined>((best, shot) => {
       if (!best) return shot
-      return (shareInRange(shot) ?? -1) > (shareInRange(best) ?? -1) ? shot : best
+      return (shareInRange([shot]) ?? -1) > (shareInRange([best]) ?? -1) ? shot : best
     }, undefined)
 }
 

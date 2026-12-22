@@ -85,6 +85,30 @@ describe('a report', () => {
     expect(screen.getByText(/^Shot 3, smash/)).toBeInTheDocument()
   })
 
+  it('keeps the open list and fix in the address, so going back returns to them', async () => {
+    serve(
+      session({
+        shots: [shot(1, 100), shot(2, 130), shot(3, 90, 'smash')],
+        fixes: [fix('First', [1, 2]), fix('Second', [3], { shot_type: 'smash' })],
+      }),
+    )
+    const { user, router } = open('/sessions/s1?fix=2')
+    expect(await screen.findByText('Why: Second')).toBeInTheDocument()
+    expect(screen.getByText(/^Shot 3, smash/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Second/ }))
+    expect(screen.queryByText('Why: Second')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Shot 3, smash/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Previous shot' }))
+    await user.click(screen.getByRole('radio', { name: /Shots/ }))
+    await user.click(screen.getByRole('link', { name: /Smash/ }))
+    expect(await screen.findByRole('heading', { name: 'Smash, shot 3' })).toBeInTheDocument()
+    await router.navigate(-1)
+    expect(await screen.findByRole('heading', { name: 'All 3 shots' })).toBeInTheDocument()
+    expect(screen.getByText(/^Shot 2, bandeja/)).toBeInTheDocument()
+  })
+
   it('still shows movement when no shots were found', async () => {
     serve(session({ focus: 'movement', movement: { distance_m: 1380, net_share: 0.44 } }))
     open('/sessions/s1')
@@ -202,11 +226,15 @@ describe('compare', () => {
       .mockImplementation(async (id, number) =>
         id === 'old' ? shot(number, 150) : shot(number, 160),
       )
-    open('/compare')
+    const { user } = open('/compare')
     expect(await screen.findByText('In range both times')).toBeInTheDocument()
     expect(loaded.mock.calls).toEqual([
       ['old', 2],
       ['recent', 7],
     ])
+
+    await user.click(screen.getByRole('button', { name: 'Swap then and now' }))
+    expect(screen.getByRole('combobox', { name: 'Then: session' })).toHaveValue('recent')
+    expect(screen.getByRole('combobox', { name: 'Now: shot' })).toHaveValue('2')
   })
 })

@@ -3,8 +3,8 @@ import { useId } from 'react'
 interface Option<T> {
   value: T
   label: string
-  /** Read out when the label is too short to stand alone. */
-  name?: string
+  /** How many things are behind this choice. */
+  count?: number
 }
 
 interface Props<T> {
@@ -15,12 +15,7 @@ interface Props<T> {
 }
 
 /** Two or three choices where one is always picked. */
-export function Segmented<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: Props<T>) {
+export function Segmented<T extends string>({ label, options, value, onChange }: Props<T>) {
   const group = useId()
   return (
     <fieldset className="segmented">
@@ -30,11 +25,13 @@ export function Segmented<T extends string | number>({
           <input
             type="radio"
             name={group}
-            aria-label={option.name}
             checked={option.value === value}
             onChange={() => onChange(option.value)}
           />
-          <span>{option.label}</span>
+          <span>
+            {option.label}
+            {option.count !== undefined && <small> {option.count}</small>}
+          </span>
         </label>
       ))}
     </fieldset>

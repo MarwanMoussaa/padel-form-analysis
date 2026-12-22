@@ -11,7 +11,7 @@ export function StatusTag({ status }: { status: RangeStatus }) {
   if (status === 'no_target') return null
   const { icon, name } = STATUS[status]
   return (
-    <span className={`status ${status}`}>
+    <span className={`tag ${status}`}>
       <Icon name={icon} />
       {name}
     </span>

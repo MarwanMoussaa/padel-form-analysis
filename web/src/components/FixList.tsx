@@ -27,19 +27,26 @@ export function FixList({ fixes, shots, selected, onSelect, unsure }: Props) {
                 {SHOT_NAMES[fix.shot_type]}, {fix.shot_numbers.length} of{' '}
                 {plural(total(fix), 'shot')}
               </span>
-              <Icon name="right" />
+              <Icon name="down" />
             </button>
             {open && (
               <div className="fix-detail">
                 <p>{fix.why}</p>
-                <p>
-                  <b>Try this:</b> {fix.how}
-                </p>
+                <TryThis how={fix.how} />
               </div>
             )}
           </li>
         )
       })}
     </ol>
+  )
+}
+
+export function TryThis({ how }: { how: string }) {
+  return (
+    <p className="try-this">
+      <b>Try this</b>
+      <span>{how}</span>
+    </p>
   )
 }

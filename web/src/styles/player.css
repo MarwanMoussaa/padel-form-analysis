@@ -1,0 +1,299 @@
+/* The picture and its controls are one dark object, the same in both themes */
+.player {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--stage-bar);
+  color: var(--on-court);
+}
+.player :focus-visible {
+  outline-color: var(--on-court);
+  outline-offset: -3px;
+}
+.stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--stage-wall);
+}
+.stage svg:not(.icon) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stage video {
+  position: absolute;
+  max-width: none;
+  object-fit: fill;
+}
+/* Keeps the lines readable over any picture */
+.stage video + svg .body {
+  filter: drop-shadow(0 0 2px var(--court-950));
+}
+.stage .note {
+  margin: 16px;
+}
+.stage-tap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+}
+.over-stage {
+  position: absolute;
+  top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--on-court);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.over-stage.moment {
+  left: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.over-stage.zoom {
+  right: 12px;
+}
+.over-stage.zoom::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.over-stage.zoom:hover {
+  background: var(--stage-bar);
+}
+
+.court * {
+  vector-effect: non-scaling-stroke;
+}
+.court .floor {
+  fill: var(--stage-floor);
+}
+.court polyline {
+  fill: none;
+  stroke: var(--on-court);
+  stroke-width: 2.5;
+  opacity: 0.85;
+}
+.court .net {
+  fill: var(--shade);
+  stroke: var(--on-court);
+  stroke-width: 1.5;
+}
+.body {
+  --body: var(--on-court);
+  --hit: var(--ball);
+  --thick: 3px;
+}
+.body.close {
+  --thick: 8px;
+}
+.body.then {
+  --body: var(--body-then);
+}
+/* Behind the present, the past is a wide, pale ghost: an outline where nothing changed */
+.body.then:has(+ .body) {
+  --hit: var(--body-then);
+  --thick: 16px;
+  opacity: 0.6;
+}
+.body * {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.body .shadow {
+  fill: var(--shade);
+}
+.limb {
+  fill: none;
+  stroke: var(--body);
+  stroke-width: var(--thick);
+}
+.limb.hitting {
+  stroke: var(--hit);
+}
+.head {
+  fill: var(--body);
+}
+.trail {
+  fill: none;
+  stroke: var(--ball);
+  stroke-width: 2.5;
+  opacity: 0.6;
+}
+.ball {
+  stroke: var(--ball);
+  stroke-width: 9px;
+}
+.close .ball {
+  stroke-width: 18px;
+}
+
+.controls {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 68px;
+  padding: 8px 12px;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.controls button:hover {
+  background: var(--on-court-fill);
+}
+.controls .play {
+  width: 48px;
+  height: 48px;
+  background: var(--on-court);
+  color: var(--court-700);
+  font-size: 1.2rem;
+}
+.controls .play:hover {
+  background: var(--court-100);
+}
+.controls .speed {
+  border-radius: var(--radius);
+  background: var(--on-court-fill);
+  font-weight: 650;
+}
+.controls .speed:hover {
+  background: var(--on-court-line);
+}
+@container (max-width: 430px) {
+  .controls .step {
+    display: none;
+  }
+}
+.scrub {
+  position: relative;
+  flex: 1;
+  margin: 0 14px;
+  padding-bottom: 20px;
+}
+.scrub input {
+  --track: 4px;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--on-court) var(--played),
+      var(--on-court-line) var(--played)
+    )
+    center / 100% var(--track) no-repeat;
+}
+.scrub input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--on-court);
+}
+.scrub input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--on-court);
+}
+/* The moment of the hit, in the colour of the ball */
+.controls .contact-mark {
+  position: absolute;
+  bottom: -4px;
+  width: auto;
+  height: 28px;
+  padding: 4px 8px 0;
+  border-radius: var(--radius-s);
+  color: var(--ball);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+.contact-mark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  height: 9px;
+  margin-left: -1px;
+  border-left: 2px solid var(--ball);
+}
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  position: relative;
+  gap: 3px;
+}
+/* Between the two players */
+.beside .moment {
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Every shot on one line */
+.timeline-line {
+  position: relative;
+  height: 44px;
+  border-radius: var(--radius);
+  background: var(--inset);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.timeline-line i {
+  position: absolute;
+  top: 15px;
+  bottom: 15px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--steel-400);
+}
+.timeline-line i.marked {
+  top: 9px;
+  bottom: 9px;
+  background: var(--fix);
+}
+.timeline-line i.selected {
+  top: 5px;
+  bottom: 5px;
+  width: 6px;
+  margin-left: -3px;
+  box-shadow: 0 0 0 2px var(--inset);
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.timeline-ends {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}

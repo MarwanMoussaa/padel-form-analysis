@@ -32,12 +32,14 @@ web app ──► backend (FastAPI) ──► data/app (videos, database)
 
 | Address | Page |
 |---|---|
-| `/` | Latest fixes and all sessions |
-| `/new` | Upload, and what to analyse |
-| `/sessions/{id}` | Every fix in order, shot timeline, shot list and court positions |
+| `/` | The most important fix, all sessions, and how each shot is doing |
+| `/new` | Three steps: the video, you on the court, and what to analyse |
+| `/sessions/{id}` | The player and shot timeline, beside every fix in order, the shot list or the court positions |
 | `/sessions/{id}/shots/{n}` | One shot: body and ball measurements against their good range |
-| `/compare` | Two shots side by side or on top of each other, and what changed |
-| `/history` | Each measurement over time, per shot type |
+| `/compare` | Two shots side by side or on top of each other, and what got better, worse or stayed the same |
+| `/history` | The share in the good range and each measurement over time, per shot type |
+
+Colours, type and layout rules are in [design.md](design.md).
 
 ## Towards the mobile app
 

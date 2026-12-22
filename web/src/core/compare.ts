@@ -15,6 +15,14 @@ export const CHANGE_NAMES: Record<Change, string> = {
   no_target: 'No target',
 }
 
+/** The changes in the order worth reading them. */
+export const CHANGE_GROUPS: { name: string; changes: Change[] }[] = [
+  { name: 'Better', changes: ['now_good', 'closer'] },
+  { name: 'Worse', changes: ['now_off', 'further'] },
+  { name: 'About the same', changes: ['still_good', 'same'] },
+  { name: 'Not judged', changes: ['not_sure', 'no_target'] },
+]
+
 /** How far a value is outside its good range. */
 const miss = (m: Measurement) =>
   Math.max((m.low ?? m.value) - m.value, m.value - (m.high ?? m.value), 0)

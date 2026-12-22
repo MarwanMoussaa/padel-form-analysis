@@ -2,11 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api, IS_PREVIEW } from '../api'
 
+/** Grey blocks in the shape of a page, so nothing jumps when the real one arrives. */
 export function Loading() {
   return (
-    <p className="loading" role="status">
-      Loading…
-    </p>
+    <div className="page loading" role="status">
+      <span className="hidden">Loading…</span>
+      <i className="bone title" />
+      <i className="bone large" />
+      <i className="bone" />
+    </div>
   )
 }
 
@@ -23,18 +27,26 @@ export function ErrorNote({ error, retry }: { error: Error; retry?: () => void }
   )
 }
 
+/** The whole page failed to load. */
+export function ErrorPage(props: { error: Error; retry?: () => void }) {
+  return (
+    <div className="page">
+      <ErrorNote {...props} />
+    </div>
+  )
+}
+
 /** Says clearly that the numbers are not from a real video. */
-export function SampleNote({ children }: { children?: ReactNode }) {
+export function SampleNote() {
   const client = useQueryClient()
   const clear = useMutation({
     mutationFn: api.clearSamples,
     onSuccess: () => client.invalidateQueries(),
   })
   return (
-    <div className="note sample">
+    <div className="sample-note">
       <p>
-        <strong>Sample data.</strong> These shots, ranges and tips are made up to show how the app
-        works. They are not coaching advice. {children}
+        <strong>Sample data.</strong> Made up to show how the app works, not coaching advice.
       </p>
       {!IS_PREVIEW && (
         <button
@@ -53,9 +65,11 @@ export function SampleNote({ children }: { children?: ReactNode }) {
 
 export function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="empty">
-      <h1>{title}</h1>
-      {children}
-    </section>
+    <div className="page">
+      <section className="card empty">
+        <h1>{title}</h1>
+        {children}
+      </section>
+    </div>
   )
 }

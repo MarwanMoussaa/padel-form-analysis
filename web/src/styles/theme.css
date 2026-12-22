@@ -1,0 +1,102 @@
+/*
+ * The only file that names colours. Everything else uses the roles in the second half.
+ * docs/design.md explains where each colour comes from and what it is allowed to mean.
+ */
+:root {
+  /* Court: the blue turf. Things you can press, the court itself, and "now". */
+  --court-50: #f0f5ff;
+  --court-100: #deeaff;
+  --court-200: #bed5ff;
+  --court-300: #90b7ff;
+  --court-400: #6398fd;
+  --court-600: #155ce6;
+  --court-700: #0a46b9;
+  --court-800: #083284;
+  --court-900: #082152;
+  --court-950: #061431;
+
+  /* Steel: the fence posts. Text, surfaces, lines, and anything uncertain. */
+  --steel-0: #ffffff;
+  --steel-50: #f5f7f9;
+  --steel-100: #eceff3;
+  --steel-200: #dce0e6;
+  --steel-400: #989fab;
+  --steel-500: #707886;
+  --steel-600: #535b6a;
+  --steel-800: #232a37;
+  --steel-900: #161c26;
+  --steel-950: #0c1118;
+
+  /* Turf: the green court. Only ever "in the good range". */
+  --turf-100: #d5f5de;
+  --turf-200: #a8e5bc;
+  --turf-400: #52cd86;
+  --turf-600: #0a7643;
+  --turf-800: #114629;
+  --turf-900: #0f2e1b;
+
+  /* Clay: the earth-coloured court. Only ever "needs your attention". */
+  --clay-100: #ffe9e1;
+  --clay-400: #f6946d;
+  --clay-600: #b54710;
+  --clay-800: #6c2c10;
+  --clay-900: #411e0f;
+
+  /* Ball: only ever the hit, so the ball, the hitting arm and the moment of contact. */
+  --ball: #e0f838;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --ground: light-dark(var(--steel-50), var(--steel-950));
+  --card: light-dark(var(--steel-0), var(--steel-900));
+  --inset: light-dark(var(--steel-100), var(--steel-800));
+  --line: light-dark(var(--steel-200), var(--steel-800));
+  --outline: light-dark(var(--steel-500), var(--steel-500));
+  --ink: light-dark(var(--steel-950), var(--steel-50));
+  --ink-soft: light-dark(var(--steel-600), var(--steel-400));
+
+  --press: var(--court-600);
+  --press-hover: var(--court-700);
+  --on-press: var(--steel-0);
+  --link: light-dark(var(--court-600), var(--court-300));
+  --tint: light-dark(var(--court-50), var(--court-900));
+  --tint-strong: light-dark(var(--court-100), var(--court-800));
+  --tint-hover: light-dark(var(--court-200), var(--court-700));
+  --on-tint: light-dark(var(--court-700), var(--court-200));
+
+  --good: light-dark(var(--turf-600), var(--turf-400));
+  --good-tint: light-dark(var(--turf-100), var(--turf-900));
+  --good-range: light-dark(var(--turf-200), var(--turf-800));
+  --fix: light-dark(var(--clay-600), var(--clay-400));
+  --fix-tint: light-dark(var(--clay-100), var(--clay-900));
+  --danger: var(--clay-600);
+  --danger-hover: var(--clay-800);
+
+  /* Now is solid and then is hollow, so the two never depend on colour alone */
+  --now: light-dark(var(--court-600), var(--court-400));
+  --then: light-dark(var(--steel-500), var(--steel-400));
+
+  /* The court is the same picture in both themes */
+  --stage-floor: var(--court-600);
+  --stage-wall: var(--court-800);
+  --stage-bar: var(--court-950);
+  --panel: var(--court-900);
+  --on-court: var(--steel-0);
+  --on-court-soft: var(--court-200);
+  --body-then: var(--court-300);
+  --on-court-line: color-mix(in srgb, var(--steel-0) 24%, transparent);
+  --on-court-fill: color-mix(in srgb, var(--steel-0) 14%, transparent);
+  --glass: color-mix(in srgb, var(--court-950) 62%, transparent);
+  --shade: color-mix(in srgb, var(--court-950) 40%, transparent);
+  --lift:
+    0 1px 2px color-mix(in srgb, var(--court-950) 5%, transparent),
+    0 6px 20px color-mix(in srgb, var(--court-950) 5%, transparent);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
