@@ -156,6 +156,7 @@ button:disabled {
   font-stretch: 122%;
   font-weight: 750;
   font-size: 1.1rem;
+  white-space: nowrap;
 }
 .top nav {
   display: flex;
@@ -170,6 +171,7 @@ button:disabled {
   color: #dbe8f6;
   font-weight: 550;
   text-decoration: none;
+  white-space: nowrap;
 }
 .top a:hover {
   color: #fff;
@@ -1369,6 +1371,9 @@ dialog[open] {
 }
 
 @media (max-width: 860px) {
+  .top a {
+    padding-inline: 10px;
+  }
   .split,
   .band .split,
   .welcome,
