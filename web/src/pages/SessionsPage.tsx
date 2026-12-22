@@ -76,7 +76,7 @@ function Latest({ session }: { session: SessionDetail }) {
           </p>
           <ol className="next">
             {fixes.map((fix) => (
-              <li key={`${fix.shot_type} ${fix.measure}`}>
+              <li key={`${fix.shot_type} ${fix.title}`}>
                 <strong>{fix.title}</strong>
                 <span>{SHOT_NAMES[fix.shot_type]}</span>
               </li>

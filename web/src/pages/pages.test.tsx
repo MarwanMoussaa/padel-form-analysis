@@ -85,6 +85,13 @@ describe('a report', () => {
     expect(screen.getByText(/^Shot 3, smash/)).toBeInTheDocument()
   })
 
+  it('still shows movement when no shots were found', async () => {
+    serve(session({ focus: 'movement', movement: { distance_m: 1380, net_share: 0.44 } }))
+    open('/sessions/s1')
+    expect(await screen.findByText('1.38 km')).toBeInTheDocument()
+    expect(screen.getByText('44%')).toBeInTheDocument()
+  })
+
   it('says plainly when a video is saved but cannot be analysed yet', async () => {
     serve(
       session({

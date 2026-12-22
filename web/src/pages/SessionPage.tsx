@@ -69,7 +69,15 @@ function Report({ session }: { session: SessionDetail }) {
     setNumber(clearestExample(next, shots))
   }
 
-  if (!shot) return <p>No shots were found in this video.</p>
+  if (!shot) {
+    return (
+      <>
+        <p>No shots were found in this video.</p>
+        <MovementFacts movement={session.movement} />
+        {session.video && <FullVideo session={session} />}
+      </>
+    )
+  }
 
   const duration = session.video?.duration_s ?? shots[shots.length - 1].contact_time_s + 5
   return (
@@ -113,7 +121,7 @@ function Report({ session }: { session: SessionDetail }) {
 
 function Shots({ session, marked }: { session: SessionDetail; marked: number[] }) {
   const [type, setType] = useState<ShotType | null>(null)
-  const { shots, movement } = session
+  const { shots } = session
   const listed = type ? shots.filter((shot) => shot.type === type) : shots
   return (
     <section className="shots">
@@ -153,21 +161,26 @@ function Shots({ session, marked }: { session: SessionDetail; marked: number[] }
         <aside>
           <h3>Where you hit from</h3>
           <CourtPlan shots={listed} marked={marked} />
-          {movement && (
-            <dl className="facts">
-              <div>
-                <dt>Distance covered</dt>
-                <dd>{(movement.distance_m / 1000).toFixed(2)} km</dd>
-              </div>
-              <div>
-                <dt>Time at the net</dt>
-                <dd>{Math.round(movement.net_share * 100)}%</dd>
-              </div>
-            </dl>
-          )}
+          <MovementFacts movement={session.movement} />
         </aside>
       </div>
     </section>
+  )
+}
+
+function MovementFacts({ movement }: { movement: SessionDetail['movement'] }) {
+  if (!movement) return null
+  return (
+    <dl className="facts">
+      <div>
+        <dt>Distance covered</dt>
+        <dd>{(movement.distance_m / 1000).toFixed(2)} km</dd>
+      </div>
+      <div>
+        <dt>Time at the net</dt>
+        <dd>{Math.round(movement.net_share * 100)}%</dd>
+      </div>
+    </dl>
   )
 }
 

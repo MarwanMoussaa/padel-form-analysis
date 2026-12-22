@@ -20,7 +20,7 @@ export function FixList({ fixes, shots, selected, onSelect, unsure }: Props) {
       {fixes.map((fix) => {
         const open = fix === selected
         return (
-          <li key={`${fix.shot_type} ${fix.measure}`} className={open ? 'open' : ''}>
+          <li key={`${fix.shot_type} ${fix.title}`} className={open ? 'open' : ''}>
             <button type="button" aria-expanded={open} onClick={() => onSelect(fix)}>
               <strong>{fix.title}</strong>
               <span>

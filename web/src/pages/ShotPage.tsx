@@ -75,7 +75,7 @@ function ShotReport({ session, index }: { session: SessionDetail; index: number 
             {fixes.length === 0 && <p>Nothing that repeats in your other shots.</p>}
             <ol className="shot-fixes">
               {fixes.map((fix) => (
-                <li key={fix.measure}>
+                <li key={fix.title}>
                   <strong>
                     {fix.title}
                     {fix.certainty === 'not_sure' && <em className="tag">Not sure</em>}
