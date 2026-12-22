@@ -1057,9 +1057,18 @@ thead span {
   .card {
     padding: 16px;
   }
+  /* Docked to the tabs, edge to edge, so no part of the form shows around it */
+  .page:has(.submit) {
+    padding-bottom: 0;
+  }
   .submit {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
     z-index: 5;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 12px var(--gutter);
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
   }
   .stats div {
     padding-inline: 12px;
