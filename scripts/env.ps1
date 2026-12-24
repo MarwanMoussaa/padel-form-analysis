@@ -9,6 +9,7 @@ $env:PIP_CACHE_DIR = "$tools\cache\pip"
 $env:npm_config_cache = "$tools\cache\npm"
 $env:HF_HOME = "$tools\cache\huggingface"
 $env:TORCH_HOME = "$tools\cache\torch"
+$env:CUDA_CACHE_PATH = "$tools\cache\cuda"
 $env:TEMP = "$tools\tmp"
 $env:TMP = "$tools\tmp"
 foreach ($dir in $env:PIP_CACHE_DIR, $env:npm_config_cache, $env:HF_HOME, $env:TORCH_HOME, $env:TEMP) {

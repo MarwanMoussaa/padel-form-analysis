@@ -38,6 +38,8 @@ Install or update dependencies:
 .\scripts\install.ps1
 ```
 
+The tracker is installed separately, because it needs an NVIDIA GPU and about 3 GB. See [ml/README.md](ml/README.md).
+
 Run the tests and builds:
 
 ```powershell
