@@ -35,6 +35,7 @@ MOVING_BACK = -0.8  # metres per second
 WRONG_SIDE = -0.25  # metres. Past this, the shot type or the moment of contact must be wrong
 REACH = 0.7  # metres from wrist to ball. Past this, the hand, the ball or the moment is in doubt
 OUT_OF_REACH = 1.2  # metres. Past this, the mark can't be the ball that was hit
+SWAPPED = 0.25  # metres that the ball is nearer to the free hand, if the arms were mixed up
 STEEP = 0.45  # metres down per metre ahead. From higher up, depth and height get mixed up
 ASIDE = math.radians(20)  # with the camera further to the side, no turn can look like a good one
 SIDEWAYS_ERROR, HEIGHT_ERROR = 0.15, 0.1  # metres that a ball in front of the body may cause
@@ -211,7 +212,11 @@ def measure_shot(
 
     # The ball. It is measured level with the body, but may be hit in front of it
     ball = shot.ball[now]
-    reach = np.linalg.norm(ball - shot.joints[now, wrist])
+    from_racket_hand, from_free_hand = (
+        np.linalg.norm(ball - shot.joints[now, hand]) for hand in (wrist, free_wrist)
+    )
+    arms_known = not from_racket_hand - from_free_hand > SWAPPED
+    reach = np.fmin(from_racket_hand, from_free_hand)
     if reach > OUT_OF_REACH:
         ball, bounce = np.full(2, np.nan), None
     ball_seen = shot.ball_seen[now] and reach < REACH
@@ -245,7 +250,8 @@ def measure_shot(
         (K.FREE_HAND_HEIGHT, free_wrist, free_shoulder, -1, -1 / 8),
     ):
         above = largest((up[:, joint] - up[:, base])[shot.between(start, end)])
-        add(key, above * 100, level and shot.sees(joint, base, start=start, end=end))
+        clear = arms_known and level and shot.sees(joint, base, start=start, end=end)
+        add(key, above * 100, clear)
 
     # The shoulders look narrower the further they are turned. A camera on the side they turn to
     # sees them widen first. Clear depends on where the player is and never on the turn itself, or

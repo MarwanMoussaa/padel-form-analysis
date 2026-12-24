@@ -239,6 +239,22 @@ def test_a_ball_out_of_reach_is_unsure_or_left_out():
     assert K.SHOULDER_TURN in far
 
 
+def test_swapped_arms_are_noticed_from_the_ball():
+    """The tracker mixes up the arms for a moment when the player is side-on."""
+    _, tracks = filmed(BANDEJA)
+    arms = {K.ELBOW_HEIGHT, K.BACKSWING_HEIGHT, K.FREE_HAND_HEIGHT}
+    before = measure(tracks, BANDEJA)
+    assert all(before[key].clear for key in arms)
+
+    pose = tracks.players[0].keypoints
+    moment = slice(CONTACT - 3, CONTACT + 4)
+    pose[moment, 7:11] = pose[moment][:, [8, 7, 10, 9]]
+    found = measure(tracks, BANDEJA)
+    assert not any(found[key].clear for key in arms)
+    for key in before.keys() - arms - {K.ELBOW_ANGLE}:
+        assert found[key] == before[key], key
+
+
 def test_a_shot_at_the_start_of_the_video_is_not_clear():
     _, tracks = filmed(BANDEJA)
     tracks.players[0].keypoints[: CONTACT - FPS // 3] = np.nan
