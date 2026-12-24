@@ -8,7 +8,7 @@
 2. **Players.** RF-DETR finds the people in each frame. A padel court always holds the same four, so the tracker keeps four places and decides who fills which, from how they moved and what they wear. From a low camera the net hides the legs of the far pair, so their place on the court is then left empty.
 3. **Body.** Each player is cut out, enlarged, and given 17 body points by RF-DETR Keypoint.
 4. **Left and right.** Seen from behind, that model swaps a player's sides in about a quarter of the frames. `sides.py` puts them back, because nobody turns around in a sixtieth of a second, and because a player whose eyes can't be seen has their back to the camera.
-5. **Ball.** A network looks at eight frames at once and marks the ball in each. Gaps of up to 0.2 seconds are filled along the ball's path, and marked as filled.
+5. **Ball.** A network looks at eight frames at once and marks bright spots where the ball may be. A bright spot counts by itself. A faint one counts when it lies on a path that moves like a ball. Marks on a player's head, and faint ones on the trunk, are left out, because that is what the network marks when the body hides the ball. Gaps of up to 0.2 seconds are filled along the ball's path, and marked as filled.
 
 A gap is left empty when a player can't be seen. Nothing about a body is guessed.
 
@@ -34,5 +34,14 @@ Measured on 2026-12-24.
 - These include the sensors' own error, which is most of it at the arms. On 25 elbows and wrists marked by hand, the tracker was 2 and 3 cm off and the sensors 8 and 6 cm. The hip is a steady difference in where the joint is placed.
 - Wrists and elbows are clearly better when the model is over 90% sure, and no better at 80% than at 40%.
 - RTMPose, which can't be released, did about as well on the same video.
+
+**Feet.** From a low camera behind the court, planted feet are recognised in 91% of frames, but 73% of the foot movement that is missed goes towards or away from the camera. Steadying the ankles helped little, so foot timing needs a side view.
+
+**Ball.** Measured with weights that have only seen badminton. Training on padel has started, but is not finished.
+
+- On 4,200 frames of a professional final it found 89% of the labelled balls within 15 pixels, and marked something else in 1 to 2% of them. The labels miss some balls that can be seen, so marks without a label were not counted as wrong.
+- On one minute of the phone video it marked a ball in half of the frames. Nobody has labelled that video, so the share of balls it misses is not known.
+- At 8 hits in that minute, the mark was on the ball or within about 13 cm of it at 6. At the other 2, both backhands, the body hid the ball and the mark was wrong. Leaving out heads and trunks was added after that and is not yet checked on video.
+- How bright a spot is does not tell a right mark from a wrong one at the moment of contact.
 
 **Not known yet:** other players, clothes, courts and light; the error during fast swings alone; feet, as the model has no heels or toes.
