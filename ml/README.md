@@ -42,4 +42,4 @@ How it works, and how accurate it is, is in [tracking.md](../docs/tracking.md).
 
 ## Memory
 
-Windows counts GPU memory against the computer's own. On the development laptop (16 GB, with a page file that can't grow because C: is full), tracking and training must not run at the same time, and training only fits two windows of frames per step.
+Windows counts GPU memory against the computer's own, and grows its page file on the system drive when it runs short. On the development laptop (16 GB of memory, C: nearly full) that can fill C:. So each step of the tracker runs in its own process, training takes one window of frames at a time, and both stop when the system drive has less than 2.5 GB left. Run only one of them at a time.

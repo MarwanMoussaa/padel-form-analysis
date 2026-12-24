@@ -1,6 +1,6 @@
 """Trains the ball finder on PadelTracker100.
 
-    python -m training.ball frames          shrink the match videos once
+    python -m training.ball frames --match womens   shrink a match video once
     python -m training.ball train NAME      train, starting from the badminton weights
     python -m training.ball train NAME --blank   train from nothing
     python -m training.ball check WEIGHTS   measure on the match it never saw
