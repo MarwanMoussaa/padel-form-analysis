@@ -33,7 +33,7 @@ from app.tracks import Tracks
 
 K = MeasureKey
 TURNED = 30  # degrees. Someone turned less than this is not about to hit
-HIPS_HIGHER = 9.55  # The sensors place the hips this much higher (% of standing height)
+HIPS_HIGHER = 9.55  # The sensors place the hips 8 to 10% of their standing height higher
 
 
 def turns(joints: np.ndarray) -> np.ndarray:

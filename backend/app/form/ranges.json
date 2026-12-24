@@ -15,7 +15,7 @@
         "high": 85,
         "professional_shots": 90,
         "share_in_range": 0.9,
-        "share_flagged": 0.04
+        "share_flagged": 0.02
       },
       "set_before_contact": {
         "low": 0.2,
@@ -52,7 +52,7 @@
         "high": 85,
         "professional_shots": 75,
         "share_in_range": 0.88,
-        "share_flagged": 0.04
+        "share_flagged": 0.03
       },
       "set_before_contact": {
         "low": 0.2,

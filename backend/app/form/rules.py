@@ -18,8 +18,8 @@ from app.schemas import MeasureKey, ShotType
 K = MeasureKey
 
 CHECKED: dict[MeasureKey, float] = {
-    K.SHOULDER_TURN: 12,
-    K.HIP_HEIGHT: 5,
+    K.SHOULDER_TURN: 10,
+    K.HIP_HEIGHT: 6.5,
     K.ELBOW_HEIGHT: 9,
 }
 """Measurements that can make a fix sure, with how far the tracker may push one towards a false fix
@@ -61,7 +61,7 @@ def low_legs() -> Rule:
         K.HIP_HEIGHT,
         high=Percentile(90, step=5),
         too_high=Fault(
-            90,
+            92,
             "Get lower with your legs",
             "Your hips stay close to standing height. Most professionals drop theirs to {high}% "
             "of it or lower.",
