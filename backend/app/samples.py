@@ -178,7 +178,6 @@ def filmed(folder: Path) -> Iterator[tuple[SessionRow, Analysis]]:
             sample.position,
             sample.handedness,
             movement=sample.movement,
-            checked=set(MeasureKey),  # as in the made-up samples
             examples=True,
         )
         yield session, analysis

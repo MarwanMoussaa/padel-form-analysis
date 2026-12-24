@@ -10,10 +10,10 @@ from app.schemas import Handedness, Movement, PlayerPosition, SessionKind, ShotT
 
 @pytest.fixture
 def footage(client, clip):
-    """A computer that has footage for one sample session, with one stiff-legged forehand."""
+    """A computer that has footage for one sample: a stiff-legged forehand, hit too close."""
     folder = get_settings().sample_dir
     folder.mkdir()
-    shot = SampleShot(ShotType.FOREHAND, (6, 2), 0, Faults(straight_legs=0.19))
+    shot = SampleShot(ShotType.FOREHAND, (6, 2), 0, Faults(straight_legs=0.19, bent_arm=60))
     film([(2, shot)], camera()).save(folder / "sample-1.npz")
     (folder / "sample-1.mp4").write_bytes(clip)
     sample = FilmedSample(
@@ -46,6 +46,13 @@ def test_one_miss_is_enough_for_a_tip_in_a_filmed_sample(client, footage):
     for fix in fixes:
         found = next(m for m in shot["measurements"] if m["key"] == fix["measure"])
         assert found["value"] < (found["low"] or -999) or found["value"] > (found["high"] or 999)
+
+
+def test_tips_in_a_filmed_sample_are_no_surer_than_in_a_real_report(client, footage):
+    client.post("/api/samples")
+    fixes = client.get("/api/sessions/sample-1").json()["fixes"]
+    certainty = {fix["measure"]: fix["certainty"] for fix in fixes}
+    assert certainty == {"hip_height": "sure", "ball_distance": "not_sure"}
 
 
 @pytest.mark.parametrize("path", ["/api/samples", "/api/sessions/sample-1"])

@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 from padeltracker100 import CAMERA, FPS, HEIGHT, WIDTH, floor_depth, load
 
+from app import videos
 from app.config import get_settings
 from app.form.measure import ANKLE_HEIGHT, ANKLES, smooth
 from app.sample_footage import FilmedHit, FilmedSample, FilmedSamples
@@ -31,28 +32,29 @@ from app.tracks import KEYPOINTS, PlayerTrack, Tracks
 FH, BH, BANDEJA = ShotType.FOREHAND, ShotType.BACKHAND, ShotType.BANDEJA
 FV, BV = ShotType.FOREHAND_VOLLEY, ShotType.BACKHAND_VOLLEY
 
-# The frame of each contact, checked by eye. Left out: shots by the other player, unclear ones, and
-# those that the dataset seems to have labelled wrong
+# The frame of each contact, checked by eye on the video. Where the ball is closest to a hand is not
+# enough: before a forehand, the free hand points at the ball. Left out: shots by the other player,
+# unclear ones, and those that the dataset seems to have labelled wrong
 SESSIONS: list[tuple[dt.date, dict[int, ShotType]]] = [
     (
         dt.date(2026, 10, 3),
-        {160: BH, 257: BH, 550: BH, 605: FH, 646: BH, 704: FH, 1215: BH, 1446: FV, 1602: BV}
-        | {1700: BANDEJA, 1759: FV, 2342: BH, 2480: BANDEJA, 2504: BV, 2814: BH, 3122: BH},
+        {160: BH, 257: BH, 552: BH, 602: FH, 648: BH, 704: FH, 1215: BH, 1446: FV, 1602: BV}
+        | {1700: BANDEJA, 1757: FV, 2342: BH, 2480: BANDEJA, 2504: BV, 2814: BH, 3122: BH},
     ),
     (
         dt.date(2026, 10, 24),
-        {9172: BV, 9565: FH, 9792: BANDEJA, 10103: BV, 10181: BH, 10273: BH, 10848: BANDEJA}
-        | {10960: FH},
+        {9172: BV, 9570: FH, 9792: BANDEJA, 10103: BV, 10181: BH, 10273: BH, 10848: BANDEJA}
+        | {10968: FH},
     ),
     (
         dt.date(2026, 11, 21),
-        {12082: BV, 12310: FH, 12588: FH, 12625: BH, 12692: FH, 12942: BH, 13268: BH, 13437: FH}
-        | {13676: BV, 14018: BH, 14167: BH, 14392: FH, 14611: BV},
+        {12082: BV, 12310: FH, 12588: FH, 12629: BH, 12708: FH, 12942: BH, 13268: BH, 13437: FH}
+        | {13676: BV, 14018: BH, 14167: BH, 14392: FH, 14608: BV},
     ),
     (
         dt.date(2026, 12, 12),
         {14910: FH, 15048: FH, 15125: FH, 15748: BH, 16385: FH, 16485: BH, 16717: FH}
-        | {16971: BANDEJA, 17020: FV, 17119: BANDEJA, 17180: FV},
+        | {16971: BANDEJA, 17029: FV, 17119: BANDEJA, 17180: FV},
     ),
 ]
 
@@ -144,12 +146,13 @@ def movement_of(tracks: Tracks, parts: list[tuple[int, int]]) -> Movement:
 
 
 def cut_video(source: Path, parts: list[tuple[int, int]], target: Path) -> None:
-    inputs = []
-    for first, last in parts:
+    inputs, streams = [], ""
+    for i, (first, last) in enumerate(parts):
         # Half a frame early, so that rounding can't skip the first one
-        start, length = max(first - 0.5, 0) / FPS, (last - first + 1) / FPS
-        inputs += ["-ss", f"{start:.4f}", "-t", f"{length:.4f}", "-i", str(source)]
-    streams = "".join(f"[{i}:v]setpts=PTS-STARTPTS[v{i}];" for i in range(len(parts)))
+        start, count = max(first - 0.5, 0) / FPS, last - first + 1
+        inputs += ["-ss", f"{start:.4f}", "-t", f"{(count + 2) / FPS:.4f}", "-i", str(source)]
+        # Counted, as one frame too many would leave the body behind from there on
+        streams += f"[{i}:v]trim=end_frame={count},setpts=PTS-STARTPTS[v{i}];"
     joined = "".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}[v]"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", streams + joined]
@@ -181,8 +184,11 @@ def main(labels: Path, source: Path, folder: Path) -> None:
         )
         tracks.save(folder / f"{sample.name}.npz")
         cut_video(source, parts, sample.video(folder))
+        path = sample.video(folder)
+        video = videos.probe(path, path.name, path.stat().st_size)
+        assert round(video.duration_s * FPS) == len(kept), "the video and the tracks differ"
         samples.append(sample)
-        megabytes = sample.video(folder).stat().st_size / 1e6
+        megabytes = video.size_bytes / 1e6
         print(f"{sample.name}: {len(shots)} shots, {len(kept) / FPS:.0f} s, {megabytes:.1f} MB")
     (folder / "samples.json").write_bytes(FilmedSamples.dump_json(samples, indent=1))
 

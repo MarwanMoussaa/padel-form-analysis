@@ -12,7 +12,7 @@
 - **A fix is only sure when the tracker's real error can't explain it.** That error was measured with motion sensors. So far shoulder turn, hip height and elbow height pass. See [form-rules.md](form-rules.md#which-fixes-can-be-sure).
 - **Whether a measurement is clear never depends on its value.** Otherwise the history would count only the good shots, or only the bad ones.
 - **Samples show real players where the footage is.** A real person is easier to follow than a drawn body. The footage can't be committed, so other computers get made-up players.
-- **Samples go through the real form checks.** With real players, one shot outside the good range is enough for a tip. A professional has no habits to correct, and the pages would be empty.
+- **Samples go through the real form checks.** With real players, one shot outside the good range is enough for a tip. A professional has no habits to correct, and the pages would be empty. Which of those tips are sure follows the same rules as a real report.
 - **Every page with samples says where they come from.** They leave the history as soon as a real result exists.
 - **Over a video, the lines follow the frame on screen.** A video never keeps exact time, so lines that follow the clock drift off the player.
 - **One palette, with one meaning per colour.** It comes from the colours a padel court may have, and a test keeps other colours out. See [design.md](design.md).
