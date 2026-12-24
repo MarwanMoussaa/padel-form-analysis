@@ -24,6 +24,7 @@ class Fit:
     shift: float  # seconds from video time to capture time
     ahead: np.ndarray  # (frames, 12, 2) captured joints as pixels of the picture
     metres: np.ndarray  # (frames, 12) error in metres at the player's distance
+    places: np.ndarray  # (frames, 12, 3) captured joints in court metres
 
 
 def body_at(joints: dict[str, np.ndarray], fps: float, seconds: np.ndarray) -> np.ndarray:
@@ -74,7 +75,7 @@ def fit_stretch(
     aside = camera.project(body + (0.1, 0, 0)) * size
     per_metre = np.linalg.norm(aside - pixels, axis=-1).mean(1, keepdims=True) * 10
     error = np.where(clear, np.linalg.norm(pixels - seen, axis=-1) / per_metre, np.nan)
-    return Fit(float(times[0]), float(best.x[3]), pixels, error), best.x
+    return Fit(float(times[0]), float(best.x[3]), pixels, error, body), best.x
 
 
 def flat_angle(points: np.ndarray, side: int, joint: str) -> np.ndarray:

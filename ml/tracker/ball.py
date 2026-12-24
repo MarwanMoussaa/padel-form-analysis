@@ -6,6 +6,7 @@ blurred ball from a white line or a lamp. It draws one heat map per frame, brigh
 """
 
 from collections.abc import Iterable, Iterator
+from itertools import islice
 from pathlib import Path
 
 import cv2
@@ -116,7 +117,7 @@ def heat_maps(
             yield from first.cpu().numpy()
         waiting.clear()
 
-    count = 0
+    count = given = 0
     for picture in small:
         frames.append(torch.from_numpy(picture).to(device).permute(2, 0, 1))
         count += 1
@@ -124,6 +125,7 @@ def heat_maps(
             waiting.append(torch.cat([background[0], *frames]))
             frames = frames[step:]
             if len(waiting) == batch:
+                given += step * batch
                 yield from run()
     if not count:
         return
@@ -134,10 +136,11 @@ def heat_maps(
         waiting.append(torch.cat([background[0], *frames]))
         frames = frames[step:]
         done += step
-        if len(waiting) == batch:
+        if len(waiting) == batch and done < count:
+            given += step * batch
             yield from run()
-    if waiting:
-        yield from run()
+    # The last window reaches past the end of the video
+    yield from islice(run(), count - given)
 
 
 def fill_gaps(ball: np.ndarray, times: np.ndarray) -> np.ndarray:

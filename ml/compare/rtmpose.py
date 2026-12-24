@@ -1,7 +1,8 @@
 """RTMPose, for private accuracy comparisons only.
 
 Its weights were trained partly on images that ban commercial use (docs/licences.md), so nothing in
-`tracker` may import this.
+`tracker` may import this. To install it: pip install onnxruntime-gpu, then rtmlib with --no-deps,
+because rtmlib would bring a second onnxruntime that can't use the GPU.
 """
 
 from collections.abc import Sequence

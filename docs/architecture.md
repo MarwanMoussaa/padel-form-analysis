@@ -14,7 +14,7 @@ web app ──► backend (FastAPI) ──► data/app (videos, database)
 
 1. The web app creates a session with `POST /api/sessions`: what the video is, where the camera and the player are, and what to analyse.
 2. It sends the file with `PUT /api/sessions/{id}/video`. The backend saves it, reads its size, frame rate and length, and marks the session `queued`.
-3. **Still to build:** the engine picks up queued sessions, oldest first, and marks each one `processing`.
+3. **Still to build:** the engine picks up queued sessions, oldest first, and marks each one `processing`. The tracker runs by hand for now, see [tracking.md](tracking.md).
 4. The engine hands an `Analysis` to `save_analysis` in `backend/app/results.py`, which marks the session `ready`.
 5. The pages show it. They check a waiting session every 10 seconds.
 

@@ -3,6 +3,8 @@
 - **Web first, mobile later.** Analysis runs on the server behind an HTTP API, so a mobile app can reuse it.
 - **Tools live in the project folder.** Python, Node, ffmpeg and their caches sit in `.tools/` on D:, because C: is nearly full. Nothing is added to the system PATH.
 - **Footage, datasets and weights stay out of git.** The videos show other people, and the files are large.
+- **Only releasable models in the tracker.** RF-DETR does about as well as RTMPose here, whose weights can't be released. Files made with weights that aren't cleared say `test_only`.
+- **Body points are never filled in.** A gap shows that the player could not be seen, and the form checks need to know that.
 - **Accuracy before features.** Each analysis stage is measured on held-out footage before the next one relies on it.
 - **The analysis result has one fixed shape.** `Analysis` in `backend/app/schemas.py` is what the engine must produce. The pages are built on it, so the engine can be added without changing them.
 - **SQLite on this computer, PostgreSQL when hosted.** The code avoids anything only one of them has.

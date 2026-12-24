@@ -12,6 +12,8 @@ we have no permission for yet, so they are for testing only (data/footage.md).
 import argparse
 import json
 import re
+import shutil
+import subprocess
 import time
 from collections import deque
 from collections.abc import Iterator
@@ -29,10 +31,8 @@ from tracker.ball import (
     empty_court,
     heat_maps,
     load_ball_model,
-    shrink,
     spot,
 )
-from tracker.video import read_frames, video_info
 
 ROOT = Path(__file__).parents[2]
 DATA = ROOT / "data" / "padeltracker100"
@@ -55,16 +55,22 @@ def ball_labels(match: str) -> np.ndarray:
 def shrink_match(match: str) -> None:
     """Keep every frame at the network's size, so training doesn't wait for video decoding."""
     video = DATA / f"{match}_final.mp4"
-    count = video_info(video).frames
+    count = len(ball_labels(match))
     path = DATA / f"{match}_small.npy"
     small = np.lib.format.open_memmap(path, "w+", np.uint8, (count, SIZE[1], SIZE[0], 3))
-    start, done = time.time(), 0
-    for t, (_, picture) in enumerate(read_frames(video)):
-        small[t] = shrink(picture)
-        done = t + 1
-        if done % 5000 == 0:
-            print(f"{match}: {done} of {count}, {done / (time.time() - start):.0f} a second")
-    print(f"{match}: {done} frames, the file claims {count}")
+    # ffmpeg is six times as fast as reading full frames here and shrinking them
+    ffmpeg = shutil.which("ffmpeg") or ROOT / ".tools" / "ffmpeg" / "bin" / "ffmpeg"
+    command = [ffmpeg, "-v", "error", "-i", video, "-vf", f"scale={SIZE[0]}:{SIZE[1]}:flags=area"]
+    command += ["-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
+    frame, read = small[0].size, 0
+    with subprocess.Popen(command, stdout=subprocess.PIPE, bufsize=frame * 64) as reader:
+        while read < count and (raw := reader.stdout.read(frame * 64)):
+            some = np.frombuffer(raw, np.uint8).reshape(-1, *small.shape[1:])[: count - read]
+            small[read : read + len(some)] = some
+            read += len(some)
+        extra = len(reader.stdout.read()) // frame
+    small.flush()
+    print(f"{match}: {read} frames for {count} labels, {extra} left over")
 
 
 def small_frames(match: str) -> np.ndarray:
@@ -135,9 +141,16 @@ class Windows(torch.utils.data.Dataset):
 
 def targets(ball: np.ndarray) -> np.ndarray:
     """One heat map per frame: 1 within the ball's radius, 0 elsewhere."""
-    y, x = np.mgrid[0 : SIZE[1], 0 : SIZE[0]] + 0.5
-    far = (x[None] - ball[:, 0, None, None]) ** 2 + (y[None] - ball[:, 1, None, None]) ** 2
-    return (far <= BALL_RADIUS**2).astype(np.float32)
+    out = np.zeros((len(ball), SIZE[1], SIZE[0]), np.float32)
+    reach = int(BALL_RADIUS) + 1
+    for heat, (x, y) in zip(out, ball, strict=True):
+        if np.isnan(x):
+            continue
+        rows = np.arange(max(int(y) - reach, 0), min(int(y) + reach + 1, SIZE[1]))
+        cols = np.arange(max(int(x) - reach, 0), min(int(x) + reach + 1, SIZE[0]))
+        far = (cols[None] + 0.5 - x) ** 2 + (rows[:, None] + 0.5 - y) ** 2
+        heat[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1] = far <= BALL_RADIUS**2
+    return out
 
 
 def loss_of(raw: torch.Tensor, wanted: torch.Tensor) -> torch.Tensor:
@@ -148,9 +161,9 @@ def loss_of(raw: torch.Tensor, wanted: torch.Tensor) -> torch.Tensor:
     return -(hit + empty).mean()
 
 
-def batches(data: Windows, size: int, ahead: int = 6) -> Iterator[tuple[torch.Tensor, ...]]:
+def batches(data: Windows, size: int, ahead: int = 3) -> Iterator[tuple[torch.Tensor, ...]]:
     """Prepares batches in threads. Separate processes would each take another 0.8 GB."""
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(4) as pool:
         waiting = deque()
         for start in range(0, len(data) - size + 1, size):
             waiting.append([pool.submit(data.__getitem__, i) for i in range(start, start + size)])
@@ -162,9 +175,8 @@ def batches(data: Windows, size: int, ahead: int = 6) -> Iterator[tuple[torch.Te
             yield tuple(torch.stack(part) for part in zip(*done, strict=True))
 
 
-def train(name: str, blank: bool, steps: int, batch: int, rate: float) -> None:
+def train(name: str, start: Path, blank: bool, steps: int, batch: int, rate: float) -> None:
     torch.backends.cudnn.benchmark = True
-    start = ROOT / "models" / "tracknetv3" / "badminton.pt"
     model = (TrackNet().cuda() if blank else load_ball_model(start)).train()
     optimizer = torch.optim.AdamW(model.parameters(), rate, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, steps, pct_start=0.05)
@@ -226,6 +238,8 @@ def main() -> None:
     learn = todo.add_parser("train")
     learn.add_argument("name")
     learn.add_argument("--blank", action="store_true")
+    badminton = ROOT / "models" / "tracknetv3" / "badminton.pt"
+    learn.add_argument("--start", type=Path, default=badminton)
     learn.add_argument("--steps", type=int, default=8000)
     learn.add_argument("--batch", type=int, default=6)
     learn.add_argument("--rate", type=float, default=3e-4)
@@ -238,7 +252,7 @@ def main() -> None:
     if args.what == "frames":
         shrink_match(args.match)
     elif args.what == "train":
-        train(args.name, args.blank, args.steps, args.batch, args.rate)
+        train(args.name, args.start, args.blank, args.steps, args.batch, args.rate)
     else:
         for name, value in check(args.weights, args.match, args.first, args.count).items():
             print(f"{name}: {value:.3f}" if isinstance(value, float) else f"{name}: {value}")
