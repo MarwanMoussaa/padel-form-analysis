@@ -4,76 +4,224 @@
   "shots": {
     "forehand": {
       "shoulder_turn": {
-        "low": 60,
+        "low": 50,
         "high": null,
-        "professional_shots": 93,
-        "share_in_range": 0.72,
-        "share_flagged": 0.06
+        "professional_shots": 40,
+        "share_in_range": 0.85,
+        "share_flagged": 0.0
       },
       "hip_height": {
         "low": null,
         "high": 85,
-        "professional_shots": 93,
-        "share_in_range": 0.9,
-        "share_flagged": 0.02
+        "professional_shots": 40,
+        "share_in_range": 0.88,
+        "share_flagged": 0.03
       },
       "set_before_contact": {
         "low": 0.2,
         "high": null,
-        "professional_shots": 93,
-        "share_in_range": 0.76,
-        "share_flagged": 0.05
+        "professional_shots": 40,
+        "share_in_range": 0.8,
+        "share_flagged": 0.07
       },
       "ball_distance": {
-        "low": 0.6,
+        "low": 0.5,
         "high": 1.1,
-        "professional_shots": 93,
-        "share_in_range": 0.71,
-        "share_flagged": 0.03
+        "professional_shots": 40,
+        "share_in_range": 0.68,
+        "share_flagged": 0.07
       },
       "backswing_height": {
         "low": null,
         "high": 0,
-        "professional_shots": 93,
-        "share_in_range": 0.95,
-        "share_flagged": 0.02
+        "professional_shots": 40,
+        "share_in_range": 0.93,
+        "share_flagged": 0.0
+      }
+    },
+    "forehand_lob": {
+      "shoulder_turn": {
+        "low": 50,
+        "high": null,
+        "professional_shots": 40,
+        "share_in_range": 0.85,
+        "share_flagged": 0.0
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 40,
+        "share_in_range": 0.88,
+        "share_flagged": 0.03
+      },
+      "set_before_contact": {
+        "low": 0.2,
+        "high": null,
+        "professional_shots": 40,
+        "share_in_range": 0.8,
+        "share_flagged": 0.07
+      },
+      "ball_distance": {
+        "low": 0.5,
+        "high": 1.1,
+        "professional_shots": 40,
+        "share_in_range": 0.68,
+        "share_flagged": 0.07
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 40,
+        "share_in_range": 0.93,
+        "share_flagged": 0.0
+      }
+    },
+    "forehand_off_glass": {
+      "shoulder_turn": {
+        "low": 110,
+        "high": null,
+        "professional_shots": 39,
+        "share_in_range": 0.77,
+        "share_flagged": 0.0
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 39,
+        "share_in_range": 0.87,
+        "share_flagged": 0.03
+      },
+      "set_before_contact": {
+        "low": 0.2,
+        "high": null,
+        "professional_shots": 39,
+        "share_in_range": 0.79,
+        "share_flagged": 0.0
+      },
+      "ball_distance": {
+        "low": 0.75,
+        "high": 1.1,
+        "professional_shots": 39,
+        "share_in_range": 0.67,
+        "share_flagged": 0.0
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 39,
+        "share_in_range": 1.0,
+        "share_flagged": 0.0
       }
     },
     "backhand": {
       "shoulder_turn": {
-        "low": 75,
+        "low": 70,
         "high": null,
-        "professional_shots": 74,
-        "share_in_range": 0.7,
-        "share_flagged": 0.03
+        "professional_shots": 47,
+        "share_in_range": 0.77,
+        "share_flagged": 0.02
       },
       "hip_height": {
         "low": null,
         "high": 85,
-        "professional_shots": 74,
-        "share_in_range": 0.89,
-        "share_flagged": 0.03
+        "professional_shots": 47,
+        "share_in_range": 0.91,
+        "share_flagged": 0.02
       },
       "set_before_contact": {
         "low": 0.2,
         "high": null,
-        "professional_shots": 74,
-        "share_in_range": 0.8,
-        "share_flagged": 0.01
+        "professional_shots": 47,
+        "share_in_range": 0.81,
+        "share_flagged": 0.02
       },
       "ball_distance": {
-        "low": 0.4,
+        "low": 0.35,
         "high": 0.95,
-        "professional_shots": 74,
-        "share_in_range": 0.64,
-        "share_flagged": 0.05
+        "professional_shots": 47,
+        "share_in_range": 0.66,
+        "share_flagged": 0.04
       },
       "backswing_height": {
         "low": null,
         "high": 0,
-        "professional_shots": 74,
-        "share_in_range": 0.97,
-        "share_flagged": 0.01
+        "professional_shots": 47,
+        "share_in_range": 0.98,
+        "share_flagged": 0.0
+      }
+    },
+    "backhand_lob": {
+      "shoulder_turn": {
+        "low": 70,
+        "high": null,
+        "professional_shots": 47,
+        "share_in_range": 0.77,
+        "share_flagged": 0.02
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 47,
+        "share_in_range": 0.91,
+        "share_flagged": 0.02
+      },
+      "set_before_contact": {
+        "low": 0.2,
+        "high": null,
+        "professional_shots": 47,
+        "share_in_range": 0.81,
+        "share_flagged": 0.02
+      },
+      "ball_distance": {
+        "low": 0.45,
+        "high": 1.0,
+        "professional_shots": 37,
+        "share_in_range": 0.7,
+        "share_flagged": 0.03
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 47,
+        "share_in_range": 0.98,
+        "share_flagged": 0.0
+      }
+    },
+    "backhand_off_glass": {
+      "shoulder_turn": {
+        "low": 125,
+        "high": null,
+        "professional_shots": 19,
+        "share_in_range": 0.74,
+        "share_flagged": 0.0
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 19,
+        "share_in_range": 0.89,
+        "share_flagged": 0.05
+      },
+      "set_before_contact": {
+        "low": 0.3,
+        "high": null,
+        "professional_shots": 19,
+        "share_in_range": 0.79,
+        "share_flagged": 0.0
+      },
+      "ball_distance": {
+        "low": 0.6,
+        "high": 0.95,
+        "professional_shots": 19,
+        "share_in_range": 0.58,
+        "share_flagged": 0.0
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 19,
+        "share_in_range": 0.95,
+        "share_flagged": 0.05
       }
     },
     "bandeja": {
@@ -81,11 +229,11 @@
         "low": 70,
         "high": null,
         "professional_shots": 52,
-        "share_in_range": 0.9,
+        "share_in_range": 0.88,
         "share_flagged": 0.02
       },
       "turn_moving_back": {
-        "low": 75,
+        "low": 80,
         "high": null,
         "professional_shots": 46,
         "share_in_range": 0.89,

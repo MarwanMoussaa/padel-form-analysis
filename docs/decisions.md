@@ -11,6 +11,7 @@
 - **Videos are received as one raw stream, straight into `data/app`.** The usual form upload would first fill the temp folder on C:.
 - **Measurements the camera can't judge are marked "not sure".** They are listed apart, and never count towards history or a better or worse verdict.
 - **Good ranges are calculated, not written by hand.** `python -m app.form.ranges` works them out from measured professional shots. Adding more tracked shots and running it again updates them. The limits where a fix is suggested are still estimates.
+- **Each kind of shot learns from its own professional shots.** After the back glass, professionals turn their shoulders 55 to 60° further than on a direct shot, so one range for both was wrong for both. Lobs share the ranges of the direct shots. See [form-rules.md](form-rules.md#one-range-per-kind-of-shot).
 - **A fix is only sure when the tracker's real error can't explain it.** That error was measured with motion sensors. So far shoulder turn, hip height and elbow height pass. See [form-rules.md](form-rules.md#which-fixes-can-be-sure).
 - **Whether a measurement is clear never depends on its value.** Otherwise the history would count only the good shots, or only the bad ones.
 - **Samples show real players where the footage is.** A real person is easier to follow than a drawn body. The footage can't be committed, so other computers get made-up players.

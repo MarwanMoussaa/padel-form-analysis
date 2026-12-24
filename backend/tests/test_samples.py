@@ -13,7 +13,7 @@ def footage(client, clip):
     """A computer that has footage for one sample: a stiff-legged forehand, hit too close."""
     folder = get_settings().sample_dir
     folder.mkdir()
-    shot = SampleShot(ShotType.FOREHAND, (6, 2), 0, Faults(straight_legs=0.19, bent_arm=60))
+    shot = SampleShot(ShotType.FOREHAND, (6, 2), 0, Faults(straight_legs=0.19, bent_arm=80))
     film([(2, shot)], camera()).save(folder / "sample-1.npz")
     (folder / "sample-1.mp4").write_bytes(clip)
     sample = FilmedSample(

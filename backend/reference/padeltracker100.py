@@ -32,7 +32,9 @@ from app.schemas import Handedness, MeasureKey, ShotType
 from app.tracks import Camera
 
 FPS, WIDTH, HEIGHT = 30, 1920, 1080
+FILMED = 25  # pictures a second. The videos hold 30, so every sixth frame repeats the one before
 EYES = (1, 2)
+BALL = 0.03  # metres from the floor to the middle of a ball that touches it
 REACH = 0.6  # metres from the wrist to a ball that is hit low
 # Found frame and real one. The ball flies past the racket in front of the player, long before it
 BY_EYE = {("M", 20050): 20061}
@@ -162,6 +164,87 @@ def turn(ball: np.ndarray, frame: int) -> float:
     return float(np.linalg.norm(speeds[1] - speeds[0]))
 
 
+def new_pictures(people: list[dict[int, np.ndarray]], ball: np.ndarray) -> np.ndarray:
+    """The frames that do not repeat the one before. Which of six frames is the repeat shifts at a
+    cut in the video, so it is the one with the least movement in the 49 frames around it."""
+    moved = np.ones(len(ball))
+    pixels = np.array([WIDTH, HEIGHT])
+    for frame in range(1, len(ball)):
+        now, last = people[frame], people[frame - 1]
+        steps = [np.abs(now[i] - last[i])[:, :2] @ pixels / 2 for i in now.keys() & last.keys()]
+        # As a share of a clear movement: 3 pixels for the body, 6 for the ball
+        shares = [np.median([step.mean() for step in steps]) / 3] if steps else []
+        if np.isfinite(ball[frame - 1 : frame + 1]).all():
+            shares.append(np.linalg.norm((ball[frame] - ball[frame - 1]) * pixels) / 6)
+        if shares:
+            moved[frame] = np.mean(np.minimum(shares, 1))
+    new = np.ones(len(ball), bool)
+    for frame in range(1, len(ball)):
+        around = np.arange(max(frame - 24, 1), min(frame + 25, len(ball)))
+        movement = [moved[around[around % 6 == place]].mean() for place in range(6)]
+        new[frame] = np.argmin(movement) != frame % 6
+    return np.flatnonzero(new)
+
+
+def arrival(ball: np.ndarray, last_hit: int, hit: int, depth: float) -> str:
+    """How the ball came: as a volley, direct after one bounce, or off the side or back glass.
+    Empty if too little of it was seen. `ball` has only new pictures, `depth` is the player's.
+
+    The path of the ball turns sharply at each touch of the floor or the glass. The side glass
+    mostly turns it sideways. After a high lob the touch of the back glass is hard to see, so one
+    deep bounce long before the hit counts as off the back glass."""
+    if not 4 < hit - last_hit < 130 or np.isfinite(ball[last_hit:hit, 0]).mean() < 0.75:
+        return ""
+    turns: dict[int, np.ndarray] = {}  # Change of speed, sideways and up
+    for frame in range(max(last_hit + 4, hit - 69), hit - 2):
+        parts = np.arange(frame - 3, frame + 1), np.arange(frame, frame + 4)
+        before, after = (speed(ball, part, frame, depth) for part in parts)
+        floor = CAMERA.on_plane(ball[frame], 2, BALL)
+        if before is not None and after is not None and floor[1] < 10:  # On the player's own half
+            turns[frame] = after - before + [0, 9.81 * 3 / FILMED]
+    size = {frame: float(np.linalg.norm(change)) for frame, change in turns.items()}
+    # No bounce is this sharp. It is a hit that the labels missed, or a wrong mark of the ball
+    start = max((frame + 4 for frame in size if size[frame] > 20), default=0)
+    if start > hit - 4:
+        return ""
+    just_before = size.pop(hit - 3, 0)  # Can be the hit itself, so it only counts on its own
+    touches: list[int] = []
+    for frame in sorted(size, key=size.get, reverse=True):
+        if frame >= start and size[frame] > 4.5 and all(abs(frame - t) > 3 for t in touches):
+            touches.append(frame)
+    if not touches:
+        return "direct" if just_before > 4.5 else "volley"
+    first, *others = sorted(touches)
+    bounce = CAMERA.on_plane(ball[first], 2, BALL)[1]
+    if bounce < depth - 0.8 or (bounce < 3 and (hit - first) / FILMED > 0.6):
+        return "back_glass"
+    if any(abs(sideways) < 2 * abs(up) for sideways, up in (turns[t] for t in others)):
+        return "back_glass"
+    return "side_glass" if others else "direct"
+
+
+def speed(ball: np.ndarray, part: np.ndarray, frame: int, depth: float) -> np.ndarray | None:
+    """Metres per second sideways and up, for a ball this far up the court."""
+    part = part[(part >= 0) & (part < len(ball))]
+    part = part[np.isfinite(ball[part, 0])]
+    if len(part) < 3:
+        return None
+    places = CAMERA.on_plane(ball[part], 1, depth)[:, [0, 2]]
+    return np.polyfit(part - frame, places, 1)[0] * FILMED
+
+
+def flight(ball: np.ndarray, hit: int, next_hit: int) -> str:
+    """Lob or drive, by how high the ball climbs in the picture in the first second. Heights are
+    read above the middle of the far half. Drives stay below 1.7 m there and lobs pass 2 m. On 92
+    shots whose whole flight could be measured, this always matched the height over the net."""
+    path = ball[hit + 3 : min(hit + FILMED, next_hit)]
+    path = path[np.isfinite(path[:, 0])]
+    if len(path) < 5:
+        return ""
+    highest = CAMERA.on_plane(path, 1, 15)[:, 2].max()
+    return "drive" if highest < 1.7 else "lob" if highest >= 2 else ""
+
+
 def floor_depth(pose: np.ndarray) -> float:
     return CAMERA.on_plane(pose[ANKLES, :2].mean(axis=0), 2, ANKLE_HEIGHT)[1]
 
@@ -169,49 +252,66 @@ def floor_depth(pose: np.ndarray) -> float:
 def shots_in(folder: Path, final: str) -> list[dict[str, object]]:
     boxes, ball, labels = load(folder, final)
     people = follow(boxes)
-    found = []
+    shown = new_pictures(people, ball)
+    repeats = np.setdiff1d(np.arange(1, len(ball)), shown)
+    marks = ball.copy()  # Sometimes the ball is only marked in the repeat
+    marks[repeats - 1] = np.where(np.isnan(ball[repeats - 1]), ball[repeats], ball[repeats - 1])
+    found, hits = [], []
     for label, first, last in segments(labels):
-        if label in ("Forehand", "Backhand", "Smash"):
-            hit = closest(people, ball, range(first - 2, last + 3))
-            if hit and floor_depth(people[hit[1]][hit[2]]) < 9.5:
-                found.append(((label, first, last), *hit[1:]))
+        hit = closest(people, ball, range(first - 2, last + 3))
+        hits.append(picture(shown, hit[1] if hit else last))
+        named = label in ("Forehand", "Backhand", "Smash")
+        if named and hit and floor_depth(people[hit[1]][hit[2]]) < 9.5:
+            found.append(((label, first, last), *hit[1:], len(hits) - 1))
 
     # Each player's hand: the one near the ball in overheads, or the side the ball was on
     votes: dict[int, int] = defaultdict(int)
-    for (label, _, _), frame, person, wrist in found:
+    for (label, _, _), frame, person, wrist, _ in found:
         right = ball[frame, 0] > people[frame][person][HIPS, 0].mean()
         if label == "Smash":
             right = wrist == 1
         votes[person] += 1 if right == (label != "Backhand") else -1
 
     rows = {}
-    for segment, _, person, _ in found:
+    for segment, _, person, _, number in found:
         # Everyone in the men's final is right-handed
         hand = Handedness.RIGHT if final == "M" or votes[person] >= 0 else Handedness.LEFT
         frame = contact(people, ball, segment, (person, 1 if hand is Handedness.RIGHT else 0))
         if frame is None:
             continue
         frame = BY_EYE.get((final, frame), frame)
-        frames = np.arange(max(frame - 60, 0), min(frame + 61, len(ball)))
+        here = picture(shown, frame)
+        frames = shown[max(here - 50, 0) : here + 51]
         missing = np.full((17, 3), np.nan)
         pose = np.array([people[f].get(person, missing) for f in frames])
-        seen = np.isfinite(ball[frames, 0])
-        movie = Movie(frames / FPS, pose, ball[frames], seen, CAMERA)
-        now = frame - frames[0]
+        seen = np.isfinite(marks[frames, 0])
+        times = np.arange(len(frames)) / FILMED
+        movie = Movie(times, pose, marks[frames], seen, CAMERA)
+        now = min(here, 50)
         kind = shot_type(segment[0], Moment(movie, BODIES[final], now), hand)
         if kind is None:
             continue
         values = measure_shot(movie, BODIES[final], hand, kind, now)
         if MeasureKey.BALL_DISTANCE not in values:
             continue  # The ball is on the far side of the hips for this label. Not checked on video
+        before = hits[number - 1] if number else 0
+        after = hits[number + 1] if number + 1 < len(hits) else len(shown)
+        came = arrival(marks[shown], before, here, floor_depth(people[frame][person]))
         # By frame, as two labels can lead to the same hit
         rows[frame] = {
             "source": f"PadelTracker100 {final}",
             "frame": frame,
             "shot": kind,
             "hand": hand,
+            "arrival": came,
+            "flight": flight(marks[shown], here, after) if came not in ("", "volley") else "",
         } | {key: round(values[key].value, 3) if key in values else "" for key in MeasureKey}
     return list(rows.values())
+
+
+def picture(shown: np.ndarray, frame: int) -> int:
+    """Which of the new pictures this frame shows."""
+    return int(np.searchsorted(shown, frame, side="right")) - 1
 
 
 def shot_type(label: str, shot: Moment, hand: Handedness) -> ShotType | None:
@@ -229,7 +329,7 @@ if __name__ == "__main__":
     rows = [row for final in BODIES for row in shots_in(Path(sys.argv[1]), final)]
     keys = [key for key in MeasureKey if any(row[key] != "" for row in rows)]
     with (Path(__file__).parent / "pro_shots.csv").open("w", newline="") as file:
-        fields = ["source", "frame", "shot", "hand", *keys]
+        fields = ["source", "frame", "shot", "hand", "arrival", "flight", *keys]
         writer = csv.DictWriter(file, fields, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
