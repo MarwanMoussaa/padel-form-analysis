@@ -16,7 +16,7 @@ from torch import nn
 
 WINDOW = 8
 SIZE = (512, 288)  # width and height the network was first trained at
-THRESHOLD = 0.5
+FAINT = 0.05  # where a blob ends. tracker.path decides which blobs are the ball
 LONGEST_GAP = 0.2  # seconds: longer than this, the ball may have bounced or been hit unseen
 
 
@@ -79,24 +79,32 @@ def empty_court(small: Iterable[np.ndarray]) -> np.ndarray:
     return np.median(np.stack(list(small)), axis=0).astype(np.uint8)
 
 
-def spot(heat: np.ndarray, threshold: float = THRESHOLD) -> tuple[float, float, float] | None:
-    """The centre of the brightest blob as x, y in pixels of the heat map, and how bright it is."""
-    peak = float(heat.max())
-    if peak < threshold:
-        return None
-    count, labels = cv2.connectedComponents((heat >= threshold).astype(np.uint8))
-    blob = labels == labels[np.unravel_index(heat.argmax(), heat.shape)] if count > 1 else None
-    rows, cols = np.nonzero(blob)
-    weights = heat[rows, cols]
-    # Pixel centres sit at half values
-    x = float((cols * weights).sum() / weights.sum() + 0.5)
-    y = float((rows * weights).sum() / weights.sum() + 0.5)
-    return x, y, peak
+def spots(heat: np.ndarray, most: int = 5) -> np.ndarray:
+    """(most, 3): the brightest blobs as x, y as fractions of the picture, and how bright.
+
+    Brightest first, and NaN where there are fewer.
+    """
+    found = []
+    count, labels, boxes, _ = cv2.connectedComponentsWithStats((heat >= FAINT).astype(np.uint8))
+    for i in range(1, count):
+        left, top, width, height, _ = boxes[i]
+        part = np.s_[top : top + height, left : left + width]
+        blob = np.where(labels[part] == i, heat[part], 0)
+        rows, cols = np.nonzero(blob)
+        weights = blob[rows, cols]
+        # Pixel centres sit at half values
+        x = left + (cols * weights).sum() / weights.sum() + 0.5
+        y = top + (rows * weights).sum() / weights.sum() + 0.5
+        found.append((x / heat.shape[1], y / heat.shape[0], blob.max()))
+    out = np.full((most, 3), np.nan)
+    found = sorted(found, key=lambda one: -one[2])[:most]
+    out[: len(found)] = np.array(found).reshape(-1, 3)
+    return out
 
 
 @torch.inference_mode()
 def heat_maps(
-    model: TrackNet, small: Iterable[np.ndarray], court: np.ndarray, batch: int = 4
+    model: TrackNet, small: Iterable[np.ndarray], court: np.ndarray, batch: int = 1
 ) -> Iterator[np.ndarray]:
     """One heat map per frame, averaged over the two windows that see it."""
     device = next(model.parameters()).device

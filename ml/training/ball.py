@@ -18,6 +18,7 @@ import time
 from collections import deque
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 
 import cv2
@@ -31,14 +32,14 @@ from tracker.ball import (
     empty_court,
     heat_maps,
     load_ball_model,
-    spot,
+    spots,
 )
 
 ROOT = Path(__file__).parents[2]
 DATA = ROOT / "data" / "padeltracker100"
 MATCHES = {"womens": "2022_BCN_FinalF_1", "mens": "2022_BCN_FinalM_1"}
 BALL_RADIUS = 2.5  # pixels of the small picture
-SPARE_DISK = 2e9  # bytes. Windows grows its page file on the system drive when memory runs out
+SPARE_DISK = 2.5e9  # bytes. Windows grows its page file on the system drive when memory runs out
 CLOSE = 10.0  # pixels of the full 1080p picture that still count as found
 
 
@@ -187,36 +188,37 @@ def _patiently(data: Windows, i: int) -> tuple[torch.Tensor, torch.Tensor]:
 
 
 def train(name: str, start: Path, blank: bool, steps: int, batch: int, rate: float) -> None:
-    torch.backends.cudnn.benchmark = True
+    """Each step learns from `batch` windows, taken one at a time to need the least memory."""
     model = (TrackNet().cuda() if blank else load_ball_model(start)).train()
     optimizer = torch.optim.AdamW(model.parameters(), rate, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, steps, pct_start=0.05)
-    data = Windows("womens", steps * batch)
+    windows = batches(Windows("womens", steps * batch), 1)
     scaler, begin, total = torch.amp.GradScaler("cuda"), time.time(), 0.0
     out = ROOT / "models" / "tracknetv3" / f"{name}.pt"
-    for step, (x, wanted) in enumerate(batches(data, batch), 1):
-        x = x.cuda(non_blocking=True).float().div_(255)
-        with torch.autocast("cuda"):
-            raw = model(x)
-        loss = loss_of(raw, wanted.cuda(non_blocking=True))
+    for step in range(1, steps + 1):
         optimizer.zero_grad(set_to_none=True)
-        scaler.scale(loss).backward()
+        for x, wanted in islice(windows, batch):
+            x = x.cuda(non_blocking=True).float().div_(255)
+            with torch.autocast("cuda"):
+                raw = model(x)
+            loss = loss_of(raw, wanted.cuda(non_blocking=True)) / batch
+            scaler.scale(loss).backward()
+            total += loss.item()
         scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         scaler.step(optimizer)
         scaler.update()
         schedule.step()
-        total += loss.item()
-        if step % 10 == 0 and shutil.disk_usage(Path.home().anchor).free < SPARE_DISK:
+        full = step % 10 == 0 and shutil.disk_usage(Path.home().anchor).free < SPARE_DISK
+        if step % 200 == 0 or step == steps or full:
             torch.save({"model": model.state_dict(), "step": step}, out)
+        if full:
             raise SystemExit(f"stopped at step {step}: the system drive is almost full")
         if step % 200 == 0:
             speed = step / (time.time() - begin)
             left = (steps - step) / speed / 60
             print(f"{step} of {steps}, loss {total / 200:.2e}, {left:.0f} min left", flush=True)
             total = 0.0
-            torch.save({"model": model.state_dict(), "step": step}, out)
-    torch.save({"model": model.state_dict(), "step": steps}, out)
 
 
 def score(found: np.ndarray, truth: np.ndarray) -> dict[str, float]:
@@ -237,12 +239,9 @@ def check(weights: Path, match: str, first: int, count: int) -> dict[str, float]
     small, truth = small_frames(match), ball_labels(match)
     model = load_ball_model(weights)
     part = range(first, min(first + count, len(small), len(truth)))
-    found = np.full((len(part), 3), np.nan)
     heat = heat_maps(model, (small[i] for i in part), court_of(small))
-    for t, one in zip(range(len(part)), heat, strict=False):
-        if at := spot(one):
-            found[t] = at[0] * 1920 / SIZE[0], at[1] * 1080 / SIZE[1], at[2]
-    return score(found, truth[part.start : part.stop])
+    found = np.array([spots(one) for one in heat]) * (1920, 1080, 1)
+    return score(np.where(found[:, 0, 2:] >= 0.5, found[:, 0], np.nan), truth[part])
 
 
 def main() -> None:
@@ -254,8 +253,8 @@ def main() -> None:
     learn.add_argument("--blank", action="store_true")
     badminton = ROOT / "models" / "tracknetv3" / "badminton.pt"
     learn.add_argument("--start", type=Path, default=badminton)
-    learn.add_argument("--steps", type=int, default=8000)
-    learn.add_argument("--batch", type=int, default=6)
+    learn.add_argument("--steps", type=int, default=6000)
+    learn.add_argument("--batch", type=int, default=4)
     learn.add_argument("--rate", type=float, default=3e-4)
     test = todo.add_parser("check")
     test.add_argument("weights", type=Path)

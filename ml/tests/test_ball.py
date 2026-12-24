@@ -3,7 +3,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from tracker.ball import fill_gaps, heat_maps, spot  # noqa: E402
+from tracker.ball import fill_gaps, heat_maps, spots  # noqa: E402
 
 
 class SeesRed(torch.nn.Module):
@@ -25,7 +25,7 @@ def test_every_frame_gets_its_own_heat_map(count):
     heat = list(heat_maps(SeesRed(), frames, np.zeros((32, 64, 3), np.uint8), batch=2))
     assert len(heat) == count
     for t, one in enumerate(heat):
-        x, y, sure = spot(one)
+        x, y, sure = spots(one)[0] * (64, 32, 1)
         assert (x, y) == pytest.approx((2 * t + 1.5, 11.5), abs=0.01)
         assert sure > 0.9
 
@@ -34,11 +34,13 @@ def test_no_video_gives_no_heat_maps():
     assert not list(heat_maps(SeesRed(), [], np.zeros((32, 64, 3), np.uint8)))
 
 
-def test_takes_the_brightest_blob():
+def test_lists_the_brightest_blob_first():
     heat = np.zeros((20, 20))
     heat[2:5, 2:5], heat[10:13, 14:17] = 0.6, 0.9
-    assert spot(heat)[:2] == pytest.approx((15.5, 11.5))
-    assert spot(np.full((20, 20), 0.1)) is None
+    found = spots(heat) * (20, 20, 1)
+    np.testing.assert_allclose(found[:2], [(15.5, 11.5, 0.9), (3.5, 3.5, 0.6)])
+    assert np.isnan(found[2:]).all()
+    assert np.isnan(spots(np.full((20, 20), 0.01))).all()
 
 
 def falling(frames=20):

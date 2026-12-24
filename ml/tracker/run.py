@@ -15,8 +15,9 @@ import numpy as np
 import torch
 
 from app.tracks import KEYPOINTS, PlayerTrack, Tracks
-from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_model, shrink, spot
+from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_model, shrink, spots
 from tracker.court import calibrate
+from tracker.path import follow_ball
 from tracker.people import BATCH, BodyModel, PeopleFinder, RFDETRBody
 from tracker.players import People, follow, looks_of, standing
 from tracker.sides import untangle
@@ -35,16 +36,11 @@ def find_people(video: Path, finder: PeopleFinder) -> tuple[list[People], np.nda
     return people, np.array(times)
 
 
-def find_ball(video: Path, model: TrackNet, frames: int) -> np.ndarray:
+def find_ball(video: Path, model: TrackNet, times: np.ndarray, aspect: float) -> np.ndarray:
     """(frames, 3): x and y as fractions of the frame, and how sure the network is."""
     court = empty_court(shrink(p) for p in read_some(video, 150))
-    ball = np.full((frames, 3), np.nan)
     heat = heat_maps(model, (shrink(p) for _, p in read_frames(video)), court)
-    for t, one in enumerate(islice(heat, frames)):
-        if found := spot(one):
-            x, y, peak = found
-            ball[t] = x / one.shape[1], y / one.shape[0], peak
-    return ball
+    return follow_ball(np.array([spots(one) for one in heat]), times, aspect)
 
 
 def find_bodies(video: Path, body: BodyModel, boxes: np.ndarray) -> np.ndarray:
@@ -96,7 +92,7 @@ def track(
     points[..., :2] /= size
     boxes /= np.tile(size, 2)
     models["ball"] = ball_weights.stem
-    path = find_ball(video, load_ball_model(ball_weights), len(times))
+    path = find_ball(video, load_ball_model(ball_weights), times, info.width / info.height)
     filled = fill_gaps(path, times)
     return Tracks(
         fps=info.fps,
