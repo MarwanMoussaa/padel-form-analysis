@@ -43,7 +43,7 @@ Measured on 2026-12-24.
 
 - On 4,000 frames of the men's final it found 88% of the labelled balls within 15 pixels, and marked something else in 2% of them. The labels miss some balls that can be seen, so marks without a label were not counted as wrong.
 - On one minute of the phone video it marked a ball in half of the frames. Nobody has labelled that video, so the share of balls it misses is not known.
-- At 8 hits in that minute, the mark was on the ball or within about 13 cm of it at 6. At the other 2, both backhands, the body hid the ball. There the place was marked as filled in one and left empty in the other, after marks on heads and trunks were ruled out.
+- At 8 hits in that minute, the mark was on the ball or within about 13 cm of it at 6. At the other 2, both backhands, the body hid the ball. The mark was wrong there at first, on a face and on a belt. After marks on heads and trunks were ruled out, one is flagged as filled in and the other is left empty. That rule was made from these same two hits, so they don't show that it works on other video.
 - How bright a spot is does not tell a right mark from a wrong one at the moment of contact.
 
 **Not known yet:** other players, clothes, courts and light; the error during fast swings alone; feet, as the model has no heels or toes.
