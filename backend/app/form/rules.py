@@ -17,9 +17,14 @@ from app.schemas import MeasureKey, ShotType
 
 K = MeasureKey
 
-CHECKED: frozenset[MeasureKey] = frozenset()
-"""Measurements whose limits were checked on real videos filmed from behind the court. A fix based
-on any other measurement is shown as "not sure"."""
+CHECKED: dict[MeasureKey, float] = {
+    K.SHOULDER_TURN: 10,
+    K.HIP_HEIGHT: 6.5,
+    K.ELBOW_HEIGHT: 9,
+}
+"""Measurements that can make a fix sure, with how far the tracker may push one towards a false fix
+(19 times in 20). Each limit must lie at least that far outside the good range. A fix based on any
+other measurement is shown as "not sure". How this was measured is in `docs/form-rules.md`."""
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,7 @@ def low_legs() -> Rule:
         K.HIP_HEIGHT,
         high=Percentile(90, step=5),
         too_high=Fault(
-            90,
+            92,
             "Get lower with your legs",
             "Your hips stay close to standing height. Most professionals drop theirs to {high}% "
             "of it or lower.",
@@ -122,7 +127,7 @@ BANDEJA = (
         K.SHOULDER_TURN,
         low=Percentile(10, step=5),
         too_low=Fault(
-            60,
+            55,
             "Turn side-on before you hit",
             "Your chest is still partly towards the net. Most professionals turn at least {low}°, "
             "where 90° is side-on.",

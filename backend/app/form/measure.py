@@ -28,6 +28,7 @@ AVERAGE_HEIGHT = 1.75
 
 DROP_BELOW = 0.3  # keypoint confidence that is no better than a guess
 CLEAR_FROM = 0.5  # keypoint confidence needed to be sure
+CLEAR_WRIST = 0.9  # wrists are often far off below this
 CLEAR_SHARE = 0.8  # share of the frames that need it
 FAST_FPS = 49  # below this, the swing moves too far between two frames
 STILL = 1.0  # metres per second. A foot slower than this counts as planted
@@ -168,7 +169,8 @@ class Moment:
         return (self.times > start - half_a_frame) & (self.times < end + half_a_frame)
 
     def sees(self, *joints: int, start: float = 0, end: float = 0) -> bool:
-        clear = (self.confidence[self.between(start, end)][:, joints] >= CLEAR_FROM).all(axis=1)
+        needed = [CLEAR_WRIST if joint in WRISTS else CLEAR_FROM for joint in joints]
+        clear = (self.confidence[self.between(start, end)][:, joints] >= needed).all(axis=1)
         # Counts frames that should exist, as the video may start or stop in between
         return clear.sum() >= CLEAR_SHARE * round((end - start) * self.fps + 1)
 
@@ -264,7 +266,8 @@ def measure_shot(
         # Each foot counts back to the last frame in which it moved, or was not seen
         moving = [shot.times[before][~(foot[before] < STILL)] for foot in speeds.T]
         planted = max(-times[-1] if len(times) else 1.2 for times in moving)
-        add(K.SET_BEFORE_CONTACT, planted, fast and shot.sees(*ANKLES, start=-0.3))
+        # Tracked feet jitter, and one jump restarts the count
+        add(K.SET_BEFORE_CONTACT, planted, False)
     if shot.times[-1] > 1.5:
         ahead = shot.y[np.argmin(np.abs(shot.times - 1.5))] - shot.y[now]
         add(K.MOVE_FORWARD, ahead, shot.sees(*ANKLES, start=1.4, end=1.6))

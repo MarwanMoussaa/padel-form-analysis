@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from app.form.measure import Body, Movie, Reading, find_body, measure_shot
-from app.form.ranges import RESULT, SHOTS, calculate, good_range
+from app.form.ranges import REFERENCE_HEIGHT, RESULT, SHOTS, calculate, good_range
 from app.form.report import Hit, build_analysis, find_fixes, judge
 from app.form.rules import CHECKED, RULES
 from app.sample_motion import FPS, MOTIONS, Faults, SampleShot, camera, film
@@ -103,8 +103,8 @@ def test_clear_readings_are_close_to_the_truth(place, type_, faults):
     found = measure(tracks, type_, bounce=CONTACT + round(shot.lands_after * FPS))
     real = truth(shot)
     clear = {key for key, reading in found.items() if reading.clear}
-    assert clear >= {K.SET_BEFORE_CONTACT, K.MOVE_FORWARD, K.BALL_DIRECTION}
-    assert K.ELBOW_ANGLE not in clear
+    assert clear >= {K.MOVE_FORWARD, K.BALL_DIRECTION}
+    assert not clear & {K.ELBOW_ANGLE, K.SET_BEFORE_CONTACT}
     for key, reading in found.items():
         if key in clear & real.keys():
             assert reading.value == pytest.approx(real[key], abs=ALLOWED[key]), key
@@ -182,7 +182,7 @@ def test_slow_video_cannot_settle_the_moment_of_contact():
         ball_filled=tracks.ball_filled[::2],
     )
     found = measure(half, BANDEJA, contact=CONTACT // 2)
-    assert not found[K.CONTACT_HEIGHT].clear and not found[K.SET_BEFORE_CONTACT].clear
+    assert not found[K.CONTACT_HEIGHT].clear
     assert found[K.SHOULDER_TURN].clear
 
 
@@ -291,14 +291,35 @@ def test_a_fault_must_repeat():
 
 
 def test_fixes_are_unsure_until_their_limit_was_checked():
-    assert K.SHOULDER_TURN not in CHECKED
     (fix,) = analyse([SQUARE] * 3, [FH] * 3).fixes
-    assert fix.certainty is Certainty.NOT_SURE
-    (fix,) = analyse([SQUARE] * 3, [FH] * 3, checked={K.SHOULDER_TURN}).fixes
     assert fix.certainty is Certainty.SURE
-    unsure = [Hit(round((3 + 4 * i) * FPS), FH, Certainty.NOT_SURE) for i in range(3)]
-    (fix,) = analyse([SQUARE] * 3, [FH] * 3, checked={K.SHOULDER_TURN}, hits=unsure).fixes
+    (fix,) = analyse([SQUARE] * 3, [FH] * 3, checked=()).fixes
     assert fix.certainty is Certainty.NOT_SURE
+    unsure = [Hit(round((3 + 4 * i) * FPS), FH, Certainty.NOT_SURE) for i in range(3)]
+    (fix,) = analyse([SQUARE] * 3, [FH] * 3, hits=unsure).fixes
+    assert fix.certainty is Certainty.NOT_SURE
+
+
+@pytest.mark.parametrize("type_", [FH, BH, BANDEJA])
+def test_a_sure_fix_is_rarely_wrong(type_):
+    for rule in RULES[type_]:
+        if rule.measure not in CHECKED:
+            continue
+        good, error = good_range(type_, rule.measure, REFERENCE_HEIGHT), CHECKED[rule.measure]
+        assert rule.too_low is None or good.low - rule.too_low.beyond >= error, rule.measure
+        assert rule.too_high is None or rule.too_high.beyond - good.high >= error, rule.measure
+        # The chance that a professional gets it, from two misses or more in five shots
+        miss = json.loads(RESULT.read_text())["shots"][type_][rule.measure]["share_flagged"]
+        assert 1 - (1 - miss) ** 5 - 5 * miss * (1 - miss) ** 4 < 0.05, rule.measure
+
+
+def test_a_doubtful_wrist_is_not_clear():
+    _, tracks = filmed(FH)
+    assert measure(tracks, FH)[K.BACKSWING_HEIGHT].clear
+    tracks.players[0].keypoints[:, 5:11, 2] = 0.8
+    found = measure(tracks, FH)
+    assert not found[K.BACKSWING_HEIGHT].clear
+    assert found[K.ELBOW_HEIGHT].clear and found[K.SHOULDER_TURN].clear
 
 
 def test_fixes_run_from_most_to_least_important():
