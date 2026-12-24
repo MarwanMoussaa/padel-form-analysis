@@ -7,27 +7,30 @@
 
 import argparse
 import json
-from itertools import islice
+from collections.abc import Callable
+from itertools import batched, islice
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from app.tracks import KEYPOINTS, Camera, PlayerTrack, Tracks
 from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_model, shrink, spot
 from tracker.court import calibrate
-from tracker.people import BodyModel, PeopleFinder, RFDETRBody
+from tracker.people import BATCH, BodyModel, PeopleFinder, RFDETRBody
 from tracker.players import People, follow, looks_of
 from tracker.video import read_frames, read_some, video_info
 
-BODY_BATCH = 8
+BODY_BATCH = 2 * BATCH
 
 
 def find_people(video: Path, finder: PeopleFinder) -> tuple[list[People], np.ndarray]:
     people, times = [], []
-    for seconds, picture in read_frames(video):
-        boxes, scores = finder.find(picture)
-        people.append(People(boxes, scores, looks_of(picture, boxes)))
-        times.append(seconds)
+    for part in batched(read_frames(video), BATCH, strict=False):
+        seconds, pictures = zip(*part, strict=True)
+        for picture, (boxes, scores) in zip(pictures, finder.find(pictures), strict=True):
+            people.append(People(boxes, scores, looks_of(picture, boxes)))
+        times += seconds
     return people, np.array(times)
 
 
@@ -65,21 +68,32 @@ def find_bodies(video: Path, body: BodyModel, boxes: np.ndarray) -> np.ndarray:
 
 
 def track(
-    video: Path, marks: dict, finder: PeopleFinder, body: BodyModel, ball: TrackNet, ball_name: str
+    video: Path, marks: dict, ball_weights: Path, make_body: Callable[[], BodyModel] = RFDETRBody
 ) -> Tracks:
+    """Each model is loaded only for its own step, because the GPU can't hold them all."""
     info = video_info(video)
     camera = calibrate(marks, info.width, info.height)
+    models = {}
+    finder = PeopleFinder()
+    models["players"] = finder.name
     people, times = find_people(video, finder)
+    del finder
+    torch.cuda.empty_cache()
     index = follow(people, camera, info.width, info.height)
     boxes = np.full((len(index), len(times), 4), np.nan)
     for p, picked in enumerate(index.values()):
         for t in np.flatnonzero(picked >= 0):
             boxes[p, t] = people[t].boxes[picked[t]]
+    body = make_body()
+    models["body"] = body.name
     points = find_bodies(video, body, boxes)
+    del body
+    torch.cuda.empty_cache()
     size = np.array([info.width, info.height], float)
     points[..., :2] /= size
     boxes /= np.tile(size, 2)
-    path = find_ball(video, ball, len(times))
+    models["ball"] = ball_weights.stem
+    path = find_ball(video, load_ball_model(ball_weights), len(times))
     filled = fill_gaps(path, times)
     return Tracks(
         fps=info.fps,
@@ -93,7 +107,7 @@ def track(
         ball=path,
         ball_filled=filled,
         camera=camera,
-        models={"players": finder.name, "body": body.name, "ball": ball_name},
+        models=models,
         # The ball weights learnt from footage we have no licence for
         test_only=True,
     )
@@ -119,9 +133,7 @@ def main() -> None:
     parser.add_argument("--ball", type=Path, required=True, help="weights of the ball finder")
     args = parser.parse_args()
     marks = json.loads(args.court.read_text())
-    ball = load_ball_model(args.ball)
-    tracks = track(args.video, marks, PeopleFinder(), RFDETRBody(), ball, args.ball.stem)
-    tracks.save(args.out)
+    track(args.video, marks, args.ball).save(args.out)
 
 
 if __name__ == "__main__":

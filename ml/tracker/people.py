@@ -10,6 +10,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
+BATCH = 4  # pictures at a time
 COCO_PERSON = 1
 MARGIN = 1.25  # how much wider and taller than the player the cut-out is
 
@@ -22,20 +23,27 @@ class BodyModel(Protocol):
         """(players, points, 3): x and y in pixels of the picture, and confidence."""
 
 
+def _fast(model):
+    """The half-precision version of a model. Compiling it as well would save another tenth of the
+    time, but takes 1.5 GB more memory to start."""
+    return model.inference(compile=False, dtype="float16")
+
+
 class PeopleFinder:
     def __init__(self, threshold: float = 0.3) -> None:
         from rfdetr import RFDETRLarge
 
         self.name = "RF-DETR Large"
         self.threshold = threshold
-        self.model = RFDETRLarge()
-        self.model.optimize_for_inference(compile=False)
+        self.model = _fast(RFDETRLarge())
 
-    def find(self, picture: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Boxes in pixels (left, top, right, bottom) and scores."""
-        found = self.model.predict(picture, threshold=self.threshold)
-        people = found.class_id == COCO_PERSON
-        return found.xyxy[people], found.confidence[people]
+    def find(self, pictures: Sequence[np.ndarray]) -> list[tuple[np.ndarray, np.ndarray]]:
+        """For each picture, boxes in pixels (left, top, right, bottom) and scores."""
+        out = []
+        for found in self.model.predict(list(pictures), threshold=self.threshold):
+            people = found.class_id == COCO_PERSON
+            out.append((found.xyxy[people], found.confidence[people]))
+        return out
 
 
 def cut_out(picture: np.ndarray, box: np.ndarray, side: int) -> tuple[np.ndarray, np.ndarray]:
@@ -59,9 +67,9 @@ class RFDETRBody:
     def __init__(self) -> None:
         from rfdetr import RFDETRKeypointPreview
 
-        self.model = RFDETRKeypointPreview()
-        self.model.optimize_for_inference(compile=False)
-        self.side = self.model.model.resolution
+        model = RFDETRKeypointPreview()
+        self.side = model.model.resolution
+        self.model = _fast(model)
 
     def points(self, pictures: Sequence[np.ndarray], boxes: Sequence[np.ndarray]) -> np.ndarray:
         cuts, moves = zip(

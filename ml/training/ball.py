@@ -13,6 +13,9 @@ import argparse
 import json
 import re
 import time
+from collections import deque
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -145,6 +148,20 @@ def loss_of(raw: torch.Tensor, wanted: torch.Tensor) -> torch.Tensor:
     return -(hit + empty).mean()
 
 
+def batches(data: Windows, size: int, ahead: int = 6) -> Iterator[tuple[torch.Tensor, ...]]:
+    """Prepares batches in threads. Separate processes would each take another 0.8 GB."""
+    with ThreadPoolExecutor(6) as pool:
+        waiting = deque()
+        for start in range(0, len(data) - size + 1, size):
+            waiting.append([pool.submit(data.__getitem__, i) for i in range(start, start + size)])
+            if len(waiting) > ahead:
+                done = [f.result() for f in waiting.popleft()]
+                yield tuple(torch.stack(part) for part in zip(*done, strict=True))
+        while waiting:
+            done = [f.result() for f in waiting.popleft()]
+            yield tuple(torch.stack(part) for part in zip(*done, strict=True))
+
+
 def train(name: str, blank: bool, steps: int, batch: int, rate: float) -> None:
     torch.backends.cudnn.benchmark = True
     start = ROOT / "models" / "tracknetv3" / "badminton.pt"
@@ -152,12 +169,9 @@ def train(name: str, blank: bool, steps: int, batch: int, rate: float) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), rate, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, steps, pct_start=0.05)
     data = Windows("womens", steps * batch)
-    loader = torch.utils.data.DataLoader(
-        data, batch, num_workers=4, pin_memory=True, persistent_workers=True
-    )
     scaler, begin, total = torch.amp.GradScaler("cuda"), time.time(), 0.0
     out = ROOT / "models" / "tracknetv3" / f"{name}.pt"
-    for step, (x, wanted) in enumerate(loader, 1):
+    for step, (x, wanted) in enumerate(batches(data, batch), 1):
         x = x.cuda(non_blocking=True).float().div_(255)
         with torch.autocast("cuda"):
             raw = model(x)
