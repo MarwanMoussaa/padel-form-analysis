@@ -18,10 +18,11 @@ class RTMPoseBody:
     releasable = False
 
     def __init__(self, weights: Path, size: tuple[int, int] = (288, 384)) -> None:
-        import onnxruntime
+        import torch
         from rtmlib import RTMPose
 
-        onnxruntime.preload_dlls()
+        # Loads the CUDA files that came with PyTorch. Without them it falls back to the processor
+        torch.zeros(1).cuda()
         self.model = RTMPose(str(weights), size, backend="onnxruntime", device="cuda")
 
     def points(self, pictures: Sequence[np.ndarray], boxes: Sequence[np.ndarray]) -> np.ndarray:

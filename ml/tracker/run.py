@@ -19,6 +19,7 @@ from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_
 from tracker.court import calibrate
 from tracker.people import BATCH, BodyModel, PeopleFinder, RFDETRBody
 from tracker.players import People, follow, looks_of
+from tracker.sides import untangle
 from tracker.video import read_frames, read_some, video_info
 
 BODY_BATCH = 2 * BATCH
@@ -87,6 +88,8 @@ def track(
     body = make_body()
     models["body"] = body.name
     points = find_bodies(video, body, boxes)
+    tall = np.nan_to_num(boxes[..., 3] - boxes[..., 1], nan=np.inf)
+    points = np.stack([untangle(q, times, h) for q, h in zip(points, tall, strict=True)])
     del body
     torch.cuda.empty_cache()
     size = np.array([info.width, info.height], float)
