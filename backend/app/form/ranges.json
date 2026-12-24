@@ -6,37 +6,37 @@
       "shoulder_turn": {
         "low": 60,
         "high": null,
-        "professional_shots": 90,
-        "share_in_range": 0.74,
+        "professional_shots": 80,
+        "share_in_range": 0.76,
         "share_flagged": 0.06
       },
       "hip_height": {
         "low": null,
         "high": 85,
-        "professional_shots": 90,
-        "share_in_range": 0.9,
-        "share_flagged": 0.02
+        "professional_shots": 80,
+        "share_in_range": 0.91,
+        "share_flagged": 0.01
       },
       "set_before_contact": {
-        "low": 0.2,
+        "low": 0.15,
         "high": null,
-        "professional_shots": 90,
-        "share_in_range": 0.74,
+        "professional_shots": 80,
+        "share_in_range": 0.79,
         "share_flagged": 0.06
       },
       "ball_distance": {
-        "low": 0.6,
+        "low": 0.65,
         "high": 1.1,
-        "professional_shots": 90,
-        "share_in_range": 0.7,
-        "share_flagged": 0.1
+        "professional_shots": 80,
+        "share_in_range": 0.68,
+        "share_flagged": 0.04
       },
       "backswing_height": {
         "low": null,
         "high": 0,
-        "professional_shots": 90,
-        "share_in_range": 0.96,
-        "share_flagged": 0.02
+        "professional_shots": 80,
+        "share_in_range": 0.95,
+        "share_flagged": 0.03
       }
     },
     "backhand": {

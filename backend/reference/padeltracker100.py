@@ -151,8 +151,10 @@ def shots_in(folder: Path, final: str) -> list[dict[str, object]]:
         seen = np.isfinite(ball[frames, 0])
         movie = Movie(frames / FPS, pose, ball[frames], seen, CAMERA)
         now = frame - frames[0]
-        kind = shot_type(label, Moment(movie, BODIES[final], now), hand)
-        if kind is None:
+        shot = Moment(movie, BODIES[final], now)
+        kind = shot_type(label, shot, hand)
+        # For one moment only the arms are mixed up. For longer, the whole shot is in doubt
+        if kind is None or shot.at_other_hand(hand, around=0.1):
             continue
         values = measure_shot(movie, BODIES[final], hand, kind, now)
         if MeasureKey.BALL_DISTANCE not in values:

@@ -32,10 +32,11 @@ Hitting in front of the body belongs in both lists. It is left out because the b
 
 ## Where the ranges come from
 
-They are calculated from 217 shots by near players in two 2022 professional finals: 90 forehands, 75 backhands and 52 bandejas. The labels are from [PadelTracker100](https://zenodo.org/records/14653706) (Bada-Nerín and others, CC BY 4.0). `backend/reference/padeltracker100.py` measures them with the same code that measures the app's players.
+They are calculated from 207 shots by near players in two 2022 professional finals: 80 forehands, 75 backhands and 52 bandejas. The labels are from [PadelTracker100](https://zenodo.org/records/14653706) (Bada-Nerín and others, CC BY 4.0). `backend/reference/padeltracker100.py` measures them with the same code that measures the app's players.
 
 - Lengths are for a player 1.80 m tall, and grow or shrink with the player's height.
 - The labels do not separate bandejas from víboras, or mark shots after the glass.
+- Ten more shots are labelled as forehands, but the ball is at the other hand around contact, not only for one moment. Either the label or the body points must be wrong, so they are left out.
 - Contact height at the low end is moved down 10 cm, because serves in the finals read about that much too high.
 - **Shoulder turn differs from the first research.** That could not tell a turn of 60° from one of 120°, and so read low. These players turn past side-on in most bandejas.
 
@@ -65,7 +66,7 @@ These errors leave out most of what a real tracker gets wrong, so they are the b
 - **Height and depth get mixed up when the camera looks down steeply.** Close to the glass and high up is the worst place. Further back is better.
 - **Ball height and contact height of a forehand or backhand are usually "not sure".** The ball is hit in front of the body, which makes it look up to 30 cm higher.
 - **In a backhand, everything about the ball except its direction is "not sure".** The made-up ball above was never hidden, but on real video the body can hide it. In a first look at 8 real hits, the tracker did not see the ball in either backhand and marked something else, without a warning. One mark was on the player's own belt, 0.27 m from the racket hand, where a real ball could be.
-- **A ball mark more than 0.7 m from the nearest hand is "not sure", and past 1.2 m it is left out.** In all 217 professional shots it was within 0.67 m. The other wrong mark was on the partner's face, 5.5 m away.
+- **A ball mark more than 0.7 m from the nearest hand is "not sure", and past 1.2 m it is left out.** In all 207 professional shots it was within 0.67 m. The other wrong mark was on the partner's face, 5.5 m away.
 - **If the ball is clearly nearer to the free hand, the arms are "not sure".** The tracker sometimes swaps left and right when the player is side-on, for up to a tenth of a second. It did in 2 of the 8 hits. Shoulder turn and hip height were still right there. A swap can hide a low elbow in a bandeja, but not invent one, because the other elbow is higher.
 - **A turn towards the camera's side is "not sure"** when the player is far to one side. The shoulders first look wider, so a small turn can't be told from none.
 - **The elbow angle is always "not sure".** An elbow that bends towards the camera looks straight.
@@ -82,15 +83,15 @@ Two things must hold, and a test checks both:
 | Measurement | Room | Tracker may push it | A professional misses it | Fix can be sure |
 |---|---|---|---|---|
 | Shoulder turn | 15° | 8°, or 10° in the simulation | 2 to 6% of shots | **Yes** |
-| Hip height, forehand and backhand | 7% | 6.5%, with 1% for the difference in the hip point below | 2 to 3% | **Yes** |
+| Hip height, forehand and backhand | 7% | 6.5%, with 1% for the difference in the hip point below | 1 to 3% | **Yes** |
 | Elbow height, bandeja | 10 cm | 5 cm, or 9 cm in the simulation | 0% | **Yes** |
 | Movement after the bandeja | 0.95 m | 0.4 m | 13% | No. Professionals often stay back too |
 | Turn while moving back | 10° | 9 to 30° | 7% | No |
-| Foot planted | 0.18 s | up to 0.8 s | 3 to 6% | No. A side view could settle it |
-| Backswing height | 5 cm | 20 to 28 cm | 1 to 2% | No. The sensors are weak at the wrist too |
+| Foot planted | 0.13 to 0.18 s | up to 0.8 s | 3 to 6% | No. A side view could settle it |
+| Backswing height | 5 cm | 20 to 28 cm | 1 to 3% | No. The sensors are weak at the wrist too |
 | Free hand height, bandeja | 5 cm | 6 to 12 cm | 0% | No |
 | Elbow angle, bandeja | 10° | Not known | 4% | No. The back camera can't judge it |
-| Ball distance, contact height | 0.15 to 0.4 m, 15 cm | Not known | 2 to 10% | No. The ball tracker has not been measured yet |
+| Ball distance, contact height | 0.15 to 0.45 m, 15 cm | Not known | 2 to 9% | No. The ball tracker has not been measured yet |
 
 A fix is still "not sure" when the shot type is, or when too few of its shots were seen clearly. To make enough room, two limits moved: the shoulder turn in a bandeja from 60° to 55°, and the hip height from 90% to 92%.
 

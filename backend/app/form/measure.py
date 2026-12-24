@@ -157,6 +157,7 @@ class Moment:
 
         self.joints = upright(joints, self.y[:, None])
         self.ball = upright(near.ball, self.y)
+        self.from_wrists = np.linalg.norm(self.joints[:, WRISTS] - self.ball[:, None], axis=2)
         self.sideways = sideways(
             near.camera, mean(self.joints[:, SHOULDERS, 0], axis=1) / body.scale, self.y
         )
@@ -176,6 +177,14 @@ class Moment:
         clear = (self.confidence[self.between(start, end)][:, joints] >= needed).all(axis=1)
         # Counts frames that should exist, as the video may start or stop in between
         return clear.sum() >= CLEAR_SHARE * round((end - start) * self.fps + 1)
+
+    def at_other_hand(self, racket: Handedness, around: float = 0) -> bool:
+        """Whether the ball is clearly nearer to the hand without the racket, which can't be. Looks
+        at contact, or at the middle value within this many seconds around it."""
+        left, right = self.from_wrists[self.between(-around, around)].T
+        nearer = right - left if racket is Handedness.RIGHT else left - right
+        nearer = nearer[np.isfinite(nearer)]
+        return len(nearer) > 0 and bool(np.median(nearer) > SWAPPED)
 
     def speed(self, places: np.ndarray) -> np.ndarray:
         """Movement per second over the last tenth of a second."""
@@ -214,11 +223,8 @@ def measure_shot(
 
     # The ball. It is measured level with the body, but may be hit in front of it
     ball = shot.ball[now]
-    from_racket_hand, from_free_hand = (
-        np.linalg.norm(ball - shot.joints[now, hand]) for hand in (wrist, free_wrist)
-    )
-    arms_known = not from_racket_hand - from_free_hand > SWAPPED
-    reach = np.fmin(from_racket_hand, from_free_hand)
+    arms_known = not shot.at_other_hand(hand)
+    reach = np.fmin(*shot.from_wrists[now])
     if reach > OUT_OF_REACH:
         ball, bounce = np.full(2, np.nan), None
     ball_seen = shot.ball_seen[now] and reach < REACH
