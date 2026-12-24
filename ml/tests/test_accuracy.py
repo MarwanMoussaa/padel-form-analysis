@@ -1,7 +1,8 @@
 import numpy as np
 
-from accuracy.bodies import fit_stretch, flat_angle
+from accuracy.bodies import Fit, fit_stretch, flat_angle
 from accuracy.mocap import JOINTS, angle, read_bvh
+from accuracy.run_bodies import placed
 from app.tracks import Camera
 from tests.test_players import CAMERA, SIZE
 
@@ -70,3 +71,16 @@ def test_finds_a_known_error():
     assert abs(fit.shift - 5) < 0.01
     assert abs(np.nanmean(fit.metres) - 0.03) < 0.003
     assert flat_angle(seen, 1, "elbow").shape == (len(t[part]),)
+
+
+def test_fades_between_stretches():
+    """Two stretches placed 40 cm apart must not make the body jump."""
+    fits = [
+        (slice(60 * i, 60 * i + 120), Fit(i, 0, None, None, np.full((120, 12, 3), 0.4 * i)))
+        for i in range(2)
+    ]
+    places = placed(fits, 200)
+    assert np.abs(np.diff(places[:180, 0, 0])).max() < 0.01
+    assert places[0, 0, 0] == 0
+    np.testing.assert_allclose(places[179], 0.4)
+    assert np.isnan(places[180:]).all()

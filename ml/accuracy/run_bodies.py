@@ -22,12 +22,20 @@ SIZE = np.array([1920.0, 1080.0])
 
 
 def fit_all(
-    k: np.ndarray, t: np.ndarray, b: np.ndarray, capture, camera: Camera, shift: float, turn: float
+    k: np.ndarray,
+    t: np.ndarray,
+    b: np.ndarray,
+    capture,
+    camera: Camera,
+    shift: float,
+    turn: float,
+    overlap: bool = False,
 ) -> list[tuple[slice, Fit]]:
+    """Fit the capture to each stretch. With `overlap`, they start twice as often."""
     fps, joints = capture
     out, step = [], round(STRETCH * 60)
     feet = feet_on_court(b, camera, *SIZE)
-    for first in range(0, len(t) - step, step):
+    for first in range(0, len(t) - step, step // 2 if overlap else step):
         part = slice(first, first + step)
         if np.isfinite(k[part, 5, 0]).mean() < 0.9:
             continue
@@ -36,6 +44,22 @@ def fit_all(
         fit, _ = fit_stretch(k[part, 5:17], t[part], joints, fps, camera, SIZE, shift, guess)
         out.append((part, fit))
     return out
+
+
+def placed(fits: list[tuple[slice, Fit]], frames: int) -> np.ndarray:
+    """(frames, 12, 3): the captured joints in court metres, from overlapping stretches.
+
+    Each stretch is placed by itself, so they disagree by up to 40 cm where they meet. Fading from
+    one to the next keeps feet from seeming to jump there.
+    """
+    total, weights = np.zeros((frames, 12, 3)), np.zeros(frames)
+    for part, fit in fits:
+        n = len(fit.places)
+        fade = 1 - np.abs(np.arange(n) + 0.5 - n / 2) / (n / 2)
+        total[part] += fade[:, None, None] * fit.places
+        weights[part] += fade
+    with np.errstate(invalid="ignore"):
+        return total / np.where(weights > 0, weights, np.nan)[:, None, None]
 
 
 def main() -> None:

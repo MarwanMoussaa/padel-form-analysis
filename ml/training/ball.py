@@ -166,13 +166,23 @@ def batches(data: Windows, size: int, ahead: int = 3) -> Iterator[tuple[torch.Te
     with ThreadPoolExecutor(4) as pool:
         waiting = deque()
         for start in range(0, len(data) - size + 1, size):
-            waiting.append([pool.submit(data.__getitem__, i) for i in range(start, start + size)])
+            waiting.append([pool.submit(_patiently, data, i) for i in range(start, start + size)])
             if len(waiting) > ahead:
                 done = [f.result() for f in waiting.popleft()]
                 yield tuple(torch.stack(part) for part in zip(*done, strict=True))
         while waiting:
             done = [f.result() for f in waiting.popleft()]
             yield tuple(torch.stack(part) for part in zip(*done, strict=True))
+
+
+def _patiently(data: Windows, i: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """Waits when other programs have used up the memory, instead of losing hours of training."""
+    for _ in range(60):
+        try:
+            return data[i]
+        except MemoryError:
+            time.sleep(5)
+    return data[i]
 
 
 def train(name: str, start: Path, blank: bool, steps: int, batch: int, rate: float) -> None:
