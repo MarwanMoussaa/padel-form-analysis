@@ -51,7 +51,7 @@ Tested on 2026-12-24 on made-up players whose true form and height are known, wi
 |---|---|---|
 | Shoulder turn | 4 to 8° | 82 to 92% of shots |
 | Hip height, forehand and backhand | 8% | 80% |
-| Foot planted | 0.06 to 0.14 s | all |
+| Foot planted | 0.06 to 0.14 s | none, because real tracking is worse |
 | Ball distance to the side | 0.20 m | 53% of forehands, 59% of backhands, 95% of bandejas |
 | Contact height, bandeja | 14 cm, mostly too high | 91% |
 | Backswing height, forehand and backhand | 3 to 9 cm | 80% |
@@ -60,15 +60,44 @@ Tested on 2026-12-24 on made-up players whose true form and height are known, wi
 | Movement after the shot | 0.09 m | all |
 | Ball direction | 2° | nearly all |
 
-These errors leave out what a real tracker gets wrong, so they are the best case. What they show about filming:
+These errors leave out most of what a real tracker gets wrong, so they are the best case. The real errors are [below](#which-fixes-can-be-sure). What these show about filming:
 
 - **Height and depth get mixed up when the camera looks down steeply.** Close to the glass and high up is the worst place. Further back is better.
 - **Ball height and contact height of a forehand or backhand are usually "not sure".** The ball is hit in front of the body, which makes it look up to 30 cm higher.
 - **A turn towards the camera's side is "not sure"** when the player is far to one side. The shoulders first look wider, so a small turn can't be told from none.
 - **The elbow angle is always "not sure".** An elbow that bends towards the camera looks straight.
+- **Foot planted is always "not sure".** Tracked feet jitter, and one jump restarts the count.
+- **Wrists need a confidence of 0.9**, where other points need 0.5. Below that, one in ten is 24 cm off or more.
 
-## Before a fix can be called sure
+## Which fixes can be sure
 
-1. Measure the tracking error on real videos from behind the court.
-2. Move each limit outside the professional range by at least that error.
-3. Add the measurement to `CHECKED` in `rules.py`.
+Two things must hold, and a test checks both:
+
+1. The limit lies further outside the good range than the tracker may push a reading, 19 times in 20.
+2. A professional would rarely get the fix: less than 1 time in 20, from five shots.
+
+| Measurement | Room | Tracker may push it | A professional misses it | Fix can be sure |
+|---|---|---|---|---|
+| Shoulder turn | 15° | 12° | 2 to 6% of shots | **Yes** |
+| Hip height, forehand and backhand | 5% | 5% | 4% | **Yes** |
+| Elbow height, bandeja | 10 cm | 5 cm, or 9 cm in the simulation | 0% | **Yes** |
+| Movement after the bandeja | 0.95 m | 0.4 m | 13% | No. Professionals often stay back too |
+| Turn while moving back | 10° | 12 to 34° | 7% | No |
+| Foot planted | 0.18 s | up to 0.9 s | 3 to 6% | No |
+| Backswing height | 5 cm | 20 to 28 cm | 1 to 2% | No. The sensors are weak at the wrist too |
+| Free hand height, bandeja | 5 cm | 6 to 12 cm | 0% | No |
+| Elbow angle, bandeja | 10° | Not known | 4% | No. The back camera can't judge it |
+| Ball distance, contact height | 0.15 to 0.4 m, 15 cm | Not known | 2 to 10% | No. The ball tracker has not been measured yet |
+
+A fix is still "not sure" when the shot type is, or when too few of its shots were seen clearly. The limit for the shoulder turn in a bandeja moved from 60° to 55° to make enough room.
+
+**Where these numbers come from.** On 2026-12-24 the tracker was compared with motion sensors worn by an amateur in PadelVic, over two minutes filmed from 3.7 m behind the glass at a height of 1.45 m. `backend/reference/sensor_check.py` does the comparison. The same errors were also put through the made-up players, and the table takes the worse result.
+
+**What they do not cover:**
+
+- It is one right-handed player and one camera. Only 13 clear moments showed a backhand turn, so that rule leans on the forehand and the simulation.
+- The sensors were lined up with the tracked points every two seconds. An error that turns the whole body for that long would not show.
+- The sensors place the hips higher than the tracker does. The professional labels agree with the tracker, to within 2%, so that difference was taken out.
+- The limits are still estimates of what is worth fixing. Being sure means that the fault was really there.
+
+To add a measurement, run the comparison again with the new tracker, move the limit if needed, and add it to `CHECKED` in `rules.py`.

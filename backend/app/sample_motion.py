@@ -398,7 +398,7 @@ def film(shots: list[tuple[float, SampleShot]], seen_by: Camera) -> Tracks:
         part = slice(contact - around, contact + around + 1)
         bodies = np.array([list(shot.body(t).values()) for t in moments])
         keypoints[part, :17, :2] = seen_by.project(bodies)
-        keypoints[part, :17, 2] = 0.9
+        keypoints[part, :17, 2] = 0.95
         floor[part] = bodies[:, 15:17, :2].mean(axis=1)
         path = seen_by.project(np.array([shot.ball(t) for t in moments]))
         inside = ((path >= 0) & (path <= 1)).all(axis=1)

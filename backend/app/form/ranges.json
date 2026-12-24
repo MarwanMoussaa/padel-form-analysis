@@ -82,7 +82,7 @@
         "high": null,
         "professional_shots": 52,
         "share_in_range": 0.9,
-        "share_flagged": 0.04
+        "share_flagged": 0.02
       },
       "turn_moving_back": {
         "low": 75,

@@ -9,7 +9,7 @@
 - **Videos are received as one raw stream, straight into `data/app`.** The usual form upload would first fill the temp folder on C:.
 - **Measurements the camera can't judge are marked "not sure".** They are listed apart, and never count towards history or a better or worse verdict.
 - **Good ranges are calculated, not written by hand.** `python -m app.form.ranges` works them out from measured professional shots. Adding more tracked shots and running it again updates them. The limits where a fix is suggested are still estimates.
-- **A fix stays "not sure" until its limit is checked on real videos.** The measurement itself can already be clear, so the history works from the first video.
+- **A fix is only sure when the tracker's real error can't explain it.** That error was measured with motion sensors. So far shoulder turn, hip height and elbow height pass. See [form-rules.md](form-rules.md#which-fixes-can-be-sure).
 - **Whether a measurement is clear never depends on its value.** Otherwise the history would count only the good shots, or only the bad ones.
 - **Sample shots are made up, but go through the real form checks.** So the sample pages show what a real report will look like.
 - **Sample data is made up and says so on every page.** It leaves the history as soon as a real result exists.
