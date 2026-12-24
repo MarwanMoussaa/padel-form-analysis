@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,12 +11,12 @@ import { fix, session, shot } from '../testing/data'
 function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const { container } = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return { router, user: userEvent.setup() }
+  return { router, container, user: userEvent.setup() }
 }
 
 function serve(
@@ -28,6 +28,15 @@ function serve(
   vi.spyOn(api, 'shot').mockImplementation(async (_, number) =>
     shots.find((s) => s.number === number)!,
   )
+}
+
+const video = {
+  name: 'a.mp4',
+  size_bytes: 5e6,
+  width: 1920,
+  height: 1080,
+  fps: 30,
+  duration_s: 9,
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -134,19 +143,42 @@ describe('a report', () => {
     serve(
       session({
         status: 'queued',
-        video: {
-          name: 'a.mp4',
-          size_bytes: 5e6,
-          width: 1920,
-          height: 1080,
-          fps: 30,
-          duration_s: 9,
-        },
+        video,
       }),
     )
     open('/sessions/s1')
     expect(await screen.findByText(/there is no report yet/)).toBeInTheDocument()
     expect(screen.getByText(/Film at 60 next time/)).toBeInTheDocument()
+  })
+
+  it('draws the lines for the frame that the video shows, not for the clock', async () => {
+    let appeared: VideoFrameRequestCallback
+    Object.assign(HTMLVideoElement.prototype, {
+      requestVideoFrameCallback: (callback: VideoFrameRequestCallback) => {
+        appeared = callback
+        return 1
+      },
+      cancelVideoFrameCallback: () => {},
+    })
+    serve(session({ shots: [shot(1, 100)], video }))
+    const { container } = open('/sessions/s1/shots/1')
+    const ball = () => container.querySelector('.ball')?.getAttribute('d')
+    await waitFor(() => expect(container.querySelector('.stage video')).toHaveAttribute('src'))
+    const atContact = ball()
+    // Contact is at 10 seconds, and the track has 10 frames a second
+    act(() => appeared(0, { mediaTime: 10.1 } as VideoFrameCallbackMetadata))
+    expect(ball()).not.toBe(atContact)
+    act(() => appeared(0, { mediaTime: 10 } as VideoFrameCallbackMetadata))
+    expect(ball()).toBe(atContact)
+  })
+
+  it.each([
+    [video, /2022 professional final/],
+    [null, /Made up/],
+  ])('says where a sample comes from', async (footage, text) => {
+    serve(session({ is_sample: true, shots: [shot(1, 100)], video: footage }))
+    open('/sessions/s1')
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
   it('deletes only after a second click', async () => {

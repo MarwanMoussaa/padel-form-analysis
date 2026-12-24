@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import { api } from '../api'
 import { FULL_FRAME, playerCrop, trackRange } from '../core/pose'
 import { SHOT_NAMES } from '../core/shots'
 import type { SessionDetail, Shot } from '../core/types'
-import { useShot } from '../queries'
+import { useShot, useVideoUrl } from '../queries'
 import { Icon } from './Icon'
 import { ErrorNote } from './Notes'
 import { describeMoment, PlaybackControls } from './PlaybackControls'
@@ -49,6 +48,7 @@ interface PlayerProps {
 
 function Player({ session, shot, close, onZoom }: PlayerProps) {
   const playback = usePlayback(trackRange(shot.track))
+  const url = useVideoUrl(session)
   const frameAspect = session.frame_aspect ?? 16 / 9
   const crop = useMemo(() => playerCrop(shot.track, frameAspect, STAGE_ASPECT), [shot, frameAspect])
   return (
@@ -61,11 +61,7 @@ function Player({ session, shot, close, onZoom }: PlayerProps) {
         aspect={close ? STAGE_ASPECT : frameAspect}
         crop={close ? crop : FULL_FRAME}
         court={session.court}
-        video={
-          session.video
-            ? { url: api.videoUrl(session.id), contactTime: shot.contact_time_s }
-            : undefined
-        }
+        video={session.video ? { url, contactTime: shot.contact_time_s } : undefined}
         label={`Body and ball position, ${SHOT_NAMES[shot.type].toLowerCase()}, shot ${shot.number}`}
       >
         <output className="over-stage moment">{describeMoment(playback.t)}</output>

@@ -1,22 +1,29 @@
 """Sample sessions, so every page can be tried before the tracker is connected.
 
-The shots are made up. The measurements, good ranges and fixes come from the real form checks.
+They show real players on a computer that has the footage (see `sample_footage.py`), and made-up
+ones elsewhere. Either way the measurements, good ranges and fixes come from the real form checks.
 """
 
 import datetime as dt
 import random
+from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import APIRouter
 from sqlalchemy import select
 
+from app import videos
+from app.config import get_settings
 from app.db import Db
 from app.form.report import Hit, build_analysis
 from app.models import SessionRow
 from app.results import save_analysis
+from app.sample_footage import read_samples
 from app.sample_motion import FPS, Faults, SampleShot, camera, film
 from app.schemas import (
     Analysis,
+    CameraAngle,
     Focus,
     Handedness,
     MeasureKey,
@@ -134,25 +141,63 @@ def build_sample(sample: SampleSession, seed: int) -> Analysis:
     )
 
 
-@router.post("", status_code=204)
-def load_samples(db: Db) -> None:
-    """Add the sample sessions, replacing any that are already there."""
-    clear_samples(db)
+def made_up() -> Iterator[tuple[SessionRow, Analysis]]:
     for seed, sample in enumerate(SESSIONS, start=1):
         session = SessionRow(
             title=sample.title,
             recorded_on=sample.day,
             kind=sample.kind,
-            camera_angle="back",
             player_position=PlayerPosition.NEAR_RIGHT,
             handedness=Handedness.RIGHT,
-            focus=Focus.EVERYTHING,
-            shot_types=[],
-            is_sample=True,
         )
+        yield session, build_sample(sample, seed)
+
+
+def filmed(folder: Path) -> Iterator[tuple[SessionRow, Analysis]]:
+    """The samples with real players, if their videos are on this computer."""
+    for sample in read_samples(folder):
+        path = sample.video(folder)
+        video = videos.probe(path, path.name, path.stat().st_size)
+        session = SessionRow(
+            title=sample.title,
+            recorded_on=sample.day,
+            kind=sample.kind,
+            player_position=sample.position,
+            handedness=sample.handedness,
+            video_file=path.name,
+            video_name=video.name,
+            video_size=video.size_bytes,
+            video_width=video.width,
+            video_height=video.height,
+            video_fps=video.fps,
+            video_duration_s=video.duration_s,
+        )
+        analysis = build_analysis(
+            sample.tracks(folder),
+            sample.shots(),
+            sample.position,
+            sample.handedness,
+            movement=sample.movement,
+            checked=set(MeasureKey),  # as in the made-up samples
+            examples=True,
+        )
+        yield session, analysis
+
+
+@router.post("", status_code=204)
+def load_samples(db: Db) -> None:
+    """Add the sample sessions, replacing any that are already there."""
+    samples = list(filmed(get_settings().sample_dir)) or made_up()
+    clear_samples(db)
+    for number, (session, analysis) in enumerate(samples, start=1):
+        # The same each time, so the preview can find a sample's video
+        session.id = f"sample-{number}"
+        session.camera_angle = CameraAngle.BACK
+        session.focus = Focus.EVERYTHING
+        session.is_sample = True
         db.add(session)
         db.flush()
-        save_analysis(db, session, build_sample(sample, seed))
+        save_analysis(db, session, analysis)
 
 
 @router.delete("", status_code=204)

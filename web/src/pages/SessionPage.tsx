@@ -24,7 +24,7 @@ import {
 } from '../core/format'
 import { clearestExample, countInRange, shareInRange, SHOT_NAMES, shotTypesIn } from '../core/shots'
 import type { Fix, SessionDetail, ShotSummary, ShotType } from '../core/types'
-import { useSession } from '../queries'
+import { useSession, useVideoUrl } from '../queries'
 
 export function SessionPage() {
   const { id } = useParams()
@@ -338,7 +338,7 @@ function FullVideo({ session }: { session: SessionDetail }) {
   return (
     <div className="full-video">
       <h2>Your video</h2>
-      <video src={api.videoUrl(session.id)} controls playsInline />
+      <video src={useVideoUrl(session)} controls playsInline />
     </div>
   )
 }
@@ -429,7 +429,8 @@ function DeleteSession({ session }: { session: SessionDetail }) {
       <dialog ref={dialog} aria-labelledby="delete-title">
         <h2 id="delete-title">Delete “{session.title}”?</h2>
         <p>
-          This deletes the report{session.video && " and the app's copy of the video"}. It can't be
+          This deletes the report
+          {session.video && !session.is_sample && " and the app's copy of the video"}. It can't be
           undone.
         </p>
         {remove.error && <ErrorNote error={remove.error} />}

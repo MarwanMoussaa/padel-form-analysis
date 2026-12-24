@@ -13,6 +13,8 @@ vi.stubGlobal(
 URL.createObjectURL = () => 'blob:test'
 URL.revokeObjectURL = () => {}
 window.scrollTo = () => {}
+HTMLMediaElement.prototype.play = async () => {}
+HTMLMediaElement.prototype.pause = () => {}
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true
 }

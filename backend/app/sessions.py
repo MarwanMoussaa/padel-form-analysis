@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload, undefer
 
 from app import videos
+from app.config import get_settings
 from app.db import Db
 from app.models import SessionRow, ShotRow
 from app.results import to_detail, to_summary
@@ -53,8 +54,9 @@ def get_session(session: Found) -> SessionDetail:
 
 @router.delete("/{session_id}", status_code=204)
 def delete_session(session: Found, db: Db) -> None:
-    """Delete the session, its results and the app's copy of the video."""
-    video_file = session.video_file
+    """Delete the session, its results and the app's copy of the video. Sample videos stay, so the
+    samples can be loaded again."""
+    video_file = None if session.is_sample else session.video_file
     db.delete(session)
     db.commit()
     if video_file is not None:
@@ -101,7 +103,8 @@ def get_video(session: Found) -> FileResponse:
     """The video. Supports range requests, so players can jump around in it."""
     if session.video_file is None:
         raise HTTPException(404, "This session has no video")
-    path = videos.video_path(session.video_file)
+    folder = get_settings().sample_dir if session.is_sample else get_settings().video_dir
+    path = folder / session.video_file
     if not path.is_file():
         raise HTTPException(404, "The video file is missing from the data folder")
     return FileResponse(path, media_type=videos.VIDEO_TYPES[path.suffix])
