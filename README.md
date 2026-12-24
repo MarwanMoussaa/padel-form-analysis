@@ -52,7 +52,11 @@ Start the app. It opens in the browser, and Ctrl+C stops it:
 .\scripts\start.ps1
 ```
 
-The first page offers sample data, so you can try every page without a video.
+The first page offers sample data, so you can try every page without a video. The samples show made-up players, or real ones if `data/samples` holds their footage. To make that footage, download [PadelTracker100](https://zenodo.org/records/14653706) and run this from the `backend` folder. Read [the licence log](docs/licences.md) first, because the video is only for private use:
+
+```powershell
+.\.venv\Scripts\python reference\sample_footage.py path\to\labels path\to\2022_BCN_FinalF_1.mp4
+```
 
 After changing the backend's routes or `schemas.py`, update the web app's types:
 

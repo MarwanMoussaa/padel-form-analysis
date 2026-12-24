@@ -56,9 +56,11 @@ def build_analysis(
     height_m: float | None = None,
     movement: Movement | None = None,
     checked: Collection[MeasureKey] = CHECKED,
+    examples: bool = False,
 ) -> Analysis:
     """Measure every shot of one player and find what to fix. The video must be filmed from behind
-    the court. `checked` lists the measurements whose fixes may be shown as sure."""
+    the court. `checked` lists the measurements whose fixes may be shown as sure. `examples` is for
+    samples only: see `find_fixes`."""
     player, movie = tracks.player(position), Movie.of(tracks, position)
     if player is None or movie is None:
         raise ValueError("the player or the court was not found in this video")
@@ -75,7 +77,8 @@ def build_analysis(
                 number=len(shots) + 1,
                 type=hit.type,
                 type_certainty=hit.type_certainty,
-                contact_time_s=round(float(tracks.times[hit.frame]), 2),
+                # Exact enough to find the same frame again in the video
+                contact_time_s=round(float(tracks.times[hit.frame]), 4),
                 court_x=round(place[0], 2),
                 court_y=round(place[1], 2),
                 measurements=judge(hit.type, readings, body.height),
@@ -87,7 +90,7 @@ def build_analysis(
         court=court_map(movie.camera),
         movement=movement,
         shots=shots,
-        fixes=find_fixes(shots, body.height, checked),
+        fixes=find_fixes(shots, body.height, checked, examples),
     )
 
 
@@ -123,9 +126,16 @@ def repeats(missed: int, measured: int) -> bool:
 
 
 def find_fixes(
-    shots: list[Shot], height: float, checked: Collection[MeasureKey] = CHECKED
+    shots: list[Shot],
+    height: float,
+    checked: Collection[MeasureKey] = CHECKED,
+    examples: bool = False,
 ) -> list[Fix]:
-    """Faults that repeat, ordered by how much each matters and how often it happens."""
+    """Faults that repeat, ordered by how much each matters and how often it happens.
+
+    With `examples`, one shot outside the good range is enough. The samples show a professional,
+    who has no real faults, and their pages would be empty."""
+    habit = (lambda missed, measured: missed > 0) if examples else repeats
     by_type: dict[ShotType, list[Shot]] = defaultdict(list)
     for shot in shots:
         by_type[shot.type].append(shot)
@@ -151,18 +161,28 @@ def find_fixes(
             for fault, side in ((rule.too_low, -1), (rule.too_high, 1)):
                 if fault is None:
                     continue
-                missed = {n for n, m in seen.items() if side * (m.value - fault.beyond * size) > 0}
+                missed = {
+                    number
+                    for number, m in seen.items()
+                    if side * (m.value - fault.beyond * size) > 0 or (examples and _off(m, side))
+                }
                 # The only shot of its type can't show a habit, but is worth a mention
                 once = len(seen) == len(missed) == 1
-                if not (once or repeats(len(missed), len(seen))):
+                if not (once or habit(len(missed), len(seen))):
                     continue
-                sure = rule.measure in checked and repeats(len(missed & clear), len(clear))
+                sure = rule.measure in checked and habit(len(missed & clear), len(clear))
                 fix = _fix(type_, rule.measure, fault, height, sure, sorted(missed))
                 # The first rule counts twice as much as the last one
                 weight = 1 - 0.5 * place / (len(rules) - 1)
                 how_often = len(missed) / len(seen) * len(missed) ** 0.5
                 scored.append((weight * how_often, fix))
     return [fix for _, fix in sorted(scored, key=lambda pair: -pair[0])]
+
+
+def _off(measurement: Measurement, side: int) -> bool:
+    """Whether a measurement is below (-1) or above (1) its good range."""
+    end = measurement.low if side < 0 else measurement.high
+    return end is not None and side * (measurement.value - end) > 0
 
 
 def _fix(

@@ -29,7 +29,7 @@ web app ──► backend (FastAPI) ──► data/app (videos, database)
 - **`certainty: not_sure`** is for anything the camera angle can't settle.
 - **Fixes** are ordered from most to least important, and each lists the shots it was seen in. Leave out trivial ones.
 
-`backend/app/samples.py` builds complete examples from made-up players.
+`backend/app/samples.py` builds complete examples. Where `data/samples` holds footage, they show real players (`sample_footage.py`). Elsewhere they show made-up ones (`sample_motion.py`).
 
 ## Form checks
 

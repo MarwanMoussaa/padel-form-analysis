@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     # Inside the repository folder, and ignored by git.
     data_dir: Path = REPO_ROOT / "data" / "app"
+    # Real footage for the sample sessions. Optional, and never committed either.
+    sample_dir: Path = REPO_ROOT / "data" / "samples"
     # Empty means a SQLite file in data_dir. Set a PostgreSQL URL here when the app is hosted.
     database_url: str = ""
 
