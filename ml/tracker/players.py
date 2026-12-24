@@ -15,6 +15,7 @@ from app.tracks import COURT_LENGTH, COURT_WIDTH, Camera
 
 NET = COURT_LENGTH / 2
 NET_HEIGHT = 0.92
+ANKLE = 0.08  # metres an ankle is above the floor
 AT_NET = 1.5  # metres from the net within which the feet may seem to be on the other side
 OUTSIDE = 1.0  # metres a player's feet may seem to be outside the walls
 STEP_FAR = 0.9  # largest move between two frames, in body heights, growing while unseen
@@ -72,6 +73,19 @@ def on_court(places: np.ndarray) -> np.ndarray:
     x, y = places[:, 0], places[:, 1]
     inside_x = (x > -OUTSIDE) & (x < COURT_WIDTH + OUTSIDE)
     return inside_x & (y > -OUTSIDE) & (y < COURT_LENGTH + OUTSIDE)
+
+
+def standing(points: np.ndarray, boxes: np.ndarray, camera: Camera) -> np.ndarray:
+    """Court x and y between the ankles, or under the box when the ankles are unclear.
+
+    points (frames, 23, 3) and boxes (frames, 4) are fractions of the frame. NaN when the feet are
+    hidden, which shows as a place outside the court.
+    """
+    ankles = points[:, 15:17]
+    clear = (ankles[..., 2] > 0.3).all(axis=1)
+    from_ankles = camera.on_plane(camera.straighten(ankles[..., :2].mean(axis=1)), 2, ANKLE)
+    places = np.where(clear[:, None], from_ankles[:, :2], feet_on_court(boxes, camera, 1, 1))
+    return np.where(on_court(places)[:, None], places, np.nan)
 
 
 def follow(frames: list[People], camera: Camera, width: int, height: int) -> dict:

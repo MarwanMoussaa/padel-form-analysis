@@ -14,11 +14,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from app.tracks import KEYPOINTS, Camera, PlayerTrack, Tracks
+from app.tracks import KEYPOINTS, PlayerTrack, Tracks
 from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_model, shrink, spot
 from tracker.court import calibrate
 from tracker.people import BATCH, BodyModel, PeopleFinder, RFDETRBody
-from tracker.players import People, follow, looks_of
+from tracker.players import People, follow, looks_of, standing
 from tracker.sides import untangle
 from tracker.video import read_frames, read_some, video_info
 
@@ -104,7 +104,7 @@ def track(
         height=info.height,
         times=times,
         players=[
-            PlayerTrack(name, points[p], boxes[p], feet(points[p], boxes[p], camera))
+            PlayerTrack(name, points[p], boxes[p], standing(points[p], boxes[p], camera))
             for p, name in enumerate(index)
         ],
         ball=path,
@@ -114,18 +114,6 @@ def track(
         # The ball weights learnt from footage we have no licence for
         test_only=True,
     )
-
-
-def feet(points: np.ndarray, boxes: np.ndarray, camera: Camera) -> np.ndarray:
-    """Court x and y between the ankles, or under the box when the ankles are unclear."""
-    ankles = points[:, 15:17]
-    middle = ankles[..., :2].mean(axis=1)
-    under = np.c_[(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]]
-    clear = (ankles[..., 2] > 0.3).all(axis=1)
-    # An ankle is about 8 cm above the floor
-    from_ankles = camera.on_plane(camera.straighten(middle), 2, 0.08)[:, :2]
-    from_box = camera.on_plane(camera.straighten(under), 2, 0)[:, :2]
-    return np.where(clear[:, None], from_ankles, from_box)
 
 
 def main() -> None:

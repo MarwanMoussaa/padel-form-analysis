@@ -3,7 +3,7 @@ import numpy as np
 from app.sample_motion import project
 from app.schemas import PlayerPosition as P
 from tracker.court import COURT_POINTS, calibrate
-from tracker.players import People, follow
+from tracker.players import People, follow, standing
 
 SIZE = np.array([1920, 1080])
 CAMERA = calibrate({n: tuple(np.array(project(p)) * SIZE) for n, p in COURT_POINTS.items()}, *SIZE)
@@ -76,3 +76,15 @@ def test_knows_the_players_after_they_change_ends():
 def test_says_nothing_without_four_players():
     people, _ = frames(walking(), hidden={(3, t) for t in range(120)})
     assert follow(people, CAMERA, *SIZE) == {}
+
+
+def test_places_a_player_by_the_ankles_then_the_box():
+    box = np.array([person(3, 4), person(3, 4), person(3, 4)]) / np.tile(SIZE, 2)
+    # A box that ends at the net points to a place far behind the court
+    box[2, 3] = project((3, 30, 0))[1]
+    points = np.zeros((3, 23, 3))
+    points[0, 15], points[0, 16] = (*project((2.8, 4, 0.08)), 0.9), (*project((3.4, 4, 0.08)), 0.9)
+    places = standing(points, box, CAMERA)
+    np.testing.assert_allclose(places[0], (3.1, 4), atol=0.05)
+    np.testing.assert_allclose(places[1], (3, 4), atol=0.05)
+    assert np.isnan(places[2]).all()
