@@ -4,7 +4,10 @@
 web app ──► backend (FastAPI) ──► data/app (videos, database)
                   ▲
                   │ Analysis
-             ml engine (not built yet)
+      form checks (backend/app/form)
+                  ▲
+                  │ tracks and shots
+     ml: tracker and shot detection
 ```
 
 ## From video to report
@@ -26,7 +29,22 @@ web app ──► backend (FastAPI) ──► data/app (videos, database)
 - **`certainty: not_sure`** is for anything the camera angle can't settle.
 - **Fixes** are ordered from most to least important, and each lists the shots it was seen in. Leave out trivial ones.
 
-`backend/app/samples.py` builds complete examples.
+`backend/app/samples.py` builds complete examples from made-up players.
+
+## Form checks
+
+`build_analysis` in `backend/app/form/report.py` turns the tracker's file (`backend/app/tracks.py`) and a list of shots into an `Analysis`:
+
+| File | What it does |
+|---|---|
+| `measure.py` | Measures one shot in metres, and says which measurements were clear |
+| `rules.py` | The rules per shot in order of importance, the tips, and when to suggest a fix |
+| `ranges.py`, `ranges.json` | The good ranges, calculated from `backend/reference/pro_shots.csv` |
+| `report.py` | Finds the faults that repeat, orders them, and builds the report |
+
+Shot detection must give each shot's frame of contact, its type, and the frame in which the ball first lands after it. Where it lands gives the ball's direction.
+
+The rules, their sources and what is still uncertain are in [form-rules.md](form-rules.md).
 
 ## Pages
 

@@ -1,8 +1,8 @@
 """Made-up padel shots for the sample sessions.
 
-Builds a simple right-handed 3D player and a ball for each shot, measures them, and projects both
-through a camera behind the back glass. This gives the app data in exactly the shape the real
-analysis will produce. It is not a model of good technique.
+Builds a simple right-handed 3D player and a ball for each shot, and films both with a camera
+behind the back glass. This gives the form checks tracks in exactly the shape the real tracker
+produces. It is not a model of good technique.
 
 World axes are metres: x to the right, y towards the net, z up, from the near left corner.
 """
@@ -11,18 +11,22 @@ import math
 from bisect import bisect_right
 from dataclasses import dataclass
 
-from app.schemas import CourtMap, Point, ShotType, Track, TrackFrame
+import numpy as np
+
+from app.schemas import PlayerPosition, Point, ShotType
+from app.tracks import KEYPOINTS, Camera, PlayerTrack, Tracks
 
 Vec = tuple[float, float, float]
 
-FPS = 30
-FRAMES_BEFORE, FRAMES_AFTER = 24, 15
-ASPECT = 16 / 9
+FPS = 60
+SECONDS_AROUND = 1.6  # how long the player is in view before and after each contact
+WIDTH, HEIGHT = 1920, 1080
+ASPECT = WIDTH / HEIGHT
 GRAVITY = 9.81
 
 UPPER_ARM, FOREARM, WRIST_TO_BALL = 0.29, 0.26, 0.36
 LEG_BONE, ANKLE_HEIGHT = 0.43, 0.08
-TORSO, SHOULDER_HALF, HIP_HALF = 0.5, 0.19, 0.13
+TORSO, SHOULDER_HALF, HIP_HALF = 0.5, 0.16, 0.12
 
 
 def add(a: Vec, b: Vec) -> Vec:
@@ -64,20 +68,12 @@ def project(p: Vec) -> Point:
     return (round(0.5 + FOCAL * d[0] / depth, 4), round(0.5 - FOCAL * ASPECT * up / depth, 4))
 
 
-def court_map() -> CourtMap:
-    def line(*points: Vec) -> list[Point]:
-        return [project(p) for p in points]
-
-    return CourtMap(
-        floor=line((0, 0, 0), (10, 0, 0), (10, 20, 0), (0, 20, 0)),
-        lines=[
-            line((0, 0, 0), (10, 0, 0), (10, 20, 0), (0, 20, 0), (0, 0, 0)),
-            line((0, 3.05, 0), (10, 3.05, 0)),
-            line((0, 16.95, 0), (10, 16.95, 0)),
-            line((5, 3.05, 0), (5, 16.95, 0)),
-        ],
-        net=line((0, 10, 0), (10, 10, 0), (10, 10, 0.92), (0, 10, 0.92)),
-    )
+def camera(place: Vec = CAMERA, pitch: float = PITCH) -> Camera:
+    """A camera facing the net. Without arguments, the same one as `project`."""
+    cos, sin = math.cos(pitch), math.sin(pitch)
+    turn = np.array([[1, 0, 0], [0, -sin, -cos], [0, cos, -sin]])
+    lens = np.array([[FOCAL, 0, 0.5], [0, FOCAL * ASPECT, 0.5], [0, 0, 1]])
+    return Camera(lens @ np.c_[turn, -turn @ np.array(place)], ASPECT)
 
 
 # --- Poses ---
@@ -119,7 +115,7 @@ class Key:
         ]
 
 
-READY_HIT, READY_FREE = Arm(-0.05, 0.75, -0.2, 95), Arm(0.15, 0.75, -0.2, 95)
+READY_HIT, READY_FREE = Arm(-0.05, 0.75, -0.4, 95), Arm(0.15, 0.75, -0.4, 95)
 
 
 @dataclass(frozen=True)
@@ -130,6 +126,8 @@ class Motion:
     ball_lift: float  # upward velocity after contact
     feet: tuple[tuple[float, float], tuple[float, float]]  # right and left, once set
     overhead: bool = False
+    back: float = 0  # metres the player moves back before the shot
+    ahead: float = 0  # metres the player moves forward after it
 
 
 GROUND_BALL, VOLLEY_BALL, HIGH_BALL = (0.8, -9.0, -1.5), (0.5, -12.0, -1.0), (0.3, -5.0, -6.0)
@@ -138,10 +136,10 @@ MOTIONS: dict[ShotType, Motion] = {
     ShotType.FOREHAND: Motion(
         keys=[
             Key(-0.8, 5, READY_HIT, READY_FREE, 0, 0.88),
-            Key(-0.42, 68, Arm(0.5, -0.75, -0.2, 128), Arm(0.6, 0.6, -0.2, 140), 45, 0.82),
-            Key(-0.14, 52, Arm(0.5, -0.7, -0.6, 145), Arm(0.4, 0.7, -0.2, 130), 32, 0.8),
-            Key(0.0, 14, Arm(0.75, 0.5, -0.4, 146), Arm(-0.3, 0.5, -0.1, 95), 6, 0.81),
-            Key(0.18, -32, Arm(-0.3, 0.8, 0.25, 125), Arm(-0.5, 0.2, 0.0, 85), -18, 0.84),
+            Key(-0.42, 68, Arm(0.5, -0.75, -0.2, 128), Arm(0.6, 0.6, -0.2, 140), 45, 0.74),
+            Key(-0.14, 52, Arm(0.5, -0.7, -0.6, 145), Arm(0.4, 0.7, -0.2, 130), 32, 0.7),
+            Key(0.0, 14, Arm(0.75, 0.5, -0.4, 146), Arm(-0.3, 0.5, -0.1, 95), 6, 0.7),
+            Key(0.18, -32, Arm(-0.3, 0.8, 0.25, 125), Arm(-0.5, 0.2, 0.0, 85), -18, 0.76),
             Key(0.5, -48, Arm(-0.75, 0.4, 0.35, 88), Arm(-0.4, 0.4, -0.3, 90), -25, 0.87),
         ],
         ball_in=GROUND_BALL,
@@ -152,10 +150,10 @@ MOTIONS: dict[ShotType, Motion] = {
     ShotType.BACKHAND: Motion(
         keys=[
             Key(-0.8, -5, READY_HIT, READY_FREE, 0, 0.88),
-            Key(-0.42, -76, Arm(-0.75, -0.3, -0.1, 108), Arm(-0.3, -0.8, -0.1, 100), -50, 0.82),
-            Key(-0.14, -64, Arm(-0.75, 0.05, -0.5, 130), Arm(-0.4, -0.6, -0.3, 110), -40, 0.8),
-            Key(0.0, -40, Arm(-0.8, 0.5, -0.4, 156), Arm(-0.5, -0.6, -0.4, 135), -25, 0.81),
-            Key(0.2, -8, Arm(0.2, 0.85, 0.3, 162), Arm(-0.6, -0.6, -0.1, 150), -10, 0.84),
+            Key(-0.42, -76, Arm(-0.75, -0.3, -0.1, 108), Arm(-0.3, -0.8, -0.1, 100), -50, 0.74),
+            Key(-0.14, -64, Arm(-0.75, 0.05, -0.5, 130), Arm(-0.4, -0.6, -0.3, 110), -40, 0.7),
+            Key(0.0, -40, Arm(-0.8, 0.5, -0.4, 156), Arm(-0.5, -0.6, -0.4, 135), -25, 0.7),
+            Key(0.2, -8, Arm(0.2, 0.85, 0.3, 162), Arm(-0.6, -0.6, -0.1, 150), -10, 0.76),
             Key(0.5, 6, Arm(0.75, 0.45, 0.3, 150), Arm(-0.6, -0.3, -0.3, 130), 0, 0.87),
         ],
         ball_in=GROUND_BALL,
@@ -191,10 +189,10 @@ MOTIONS: dict[ShotType, Motion] = {
     ),
     ShotType.BANDEJA: Motion(
         keys=[
-            Key(-0.8, 45, READY_HIT, READY_FREE, 30, 0.88),
-            Key(-0.45, 82, Arm(0.45, -0.45, 0.35, 74), Arm(0.1, 0.55, 0.8, 165), 60, 0.86),
-            Key(-0.15, 66, Arm(0.6, -0.35, 0.6, 108), Arm(-0.1, 0.6, 0.5, 150), 48, 0.86),
-            Key(0.0, 26, Arm(0.62, 0.36, 0.48, 156), Arm(-0.2, 0.35, -0.5, 95), 18, 0.87),
+            Key(-0.8, 88, READY_HIT, READY_FREE, 70, 0.88),
+            Key(-0.45, 104, Arm(0.45, -0.45, 0.35, 74), Arm(0.1, 0.55, 0.8, 165), 80, 0.86),
+            Key(-0.15, 90, Arm(0.6, -0.35, 0.6, 108), Arm(-0.1, 0.6, 0.5, 150), 66, 0.86),
+            Key(0.0, 40, Arm(0.62, 0.36, 0.48, 156), Arm(-0.2, 0.35, -0.5, 95), 28, 0.87),
             Key(0.2, -24, Arm(-0.3, 0.8, 0.05, 142), Arm(-0.3, 0.3, -0.4, 85), -8, 0.86),
             Key(0.5, -38, Arm(-0.7, 0.45, -0.3, 112), READY_FREE, -15, 0.86),
         ],
@@ -203,12 +201,14 @@ MOTIONS: dict[ShotType, Motion] = {
         ball_lift=0.8,
         feet=((0.2, -0.28), (-0.08, 0.22)),
         overhead=True,
+        back=1.4,
+        ahead=1.5,
     ),
     ShotType.SMASH: Motion(
         keys=[
-            Key(-0.8, 45, READY_HIT, READY_FREE, 30, 0.88),
-            Key(-0.45, 80, Arm(0.4, -0.5, 0.4, 72), Arm(0.05, 0.5, 0.9, 168), 60, 0.84),
-            Key(-0.15, 58, Arm(0.4, -0.4, 0.75, 100), Arm(-0.1, 0.6, 0.5, 140), 40, 0.88),
+            Key(-0.8, 88, READY_HIT, READY_FREE, 70, 0.88),
+            Key(-0.45, 100, Arm(0.4, -0.5, 0.4, 72), Arm(0.05, 0.5, 0.9, 168), 78, 0.84),
+            Key(-0.15, 80, Arm(0.4, -0.4, 0.75, 100), Arm(-0.1, 0.6, 0.5, 140), 56, 0.88),
             Key(0.0, 12, Arm(0.2, 0.32, 0.92, 168), Arm(-0.1, 0.35, -0.4, 80), 6, 0.92),
             Key(0.2, -34, Arm(-0.35, 0.85, -0.1, 150), Arm(-0.2, 0.3, -0.4, 80), -15, 0.87),
             Key(0.5, -48, Arm(-0.65, 0.35, -0.6, 130), READY_FREE, -22, 0.85),
@@ -218,6 +218,8 @@ MOTIONS: dict[ShotType, Motion] = {
         ball_lift=-4.0,
         feet=((0.18, -0.26), (-0.1, 0.22)),
         overhead=True,
+        back=1.4,
+        ahead=0.8,
     ),
 }
 
@@ -231,13 +233,8 @@ class Faults:
     straight_legs: float = 0  # metres the hips stay too high
     less_turn: float = 0  # share of the shoulder turn that is missing
     late: float = 0  # seconds the feet settle too late
-    behind: float = 0  # how much less the arm reaches forward at contact
-
-
-@dataclass(frozen=True)
-class BuiltShot:
-    track: Track
-    values: dict[str, float]
+    high_backswing: float = 0  # how much further the racket hand is lifted on the way back
+    stays_back: float = 0  # share of the way back to the net that is missing
 
 
 def smooth(times: list[float], rows: list[list[float]], t: float) -> list[float]:
@@ -283,7 +280,9 @@ def with_faults(motion: Motion, faults: Faults) -> list[Key]:
         hit = key.hit
         if key.t == 0:
             z = hit.z * (1 - faults.low_contact) if motion.overhead else hit.z
-            hit = Arm(hit.x, hit.y - faults.behind, z, hit.elbow - faults.bent_arm)
+            hit = Arm(hit.x, hit.y, z, hit.elbow - faults.bent_arm)
+        elif key.t == -0.42:
+            hit = Arm(hit.x, hit.y, hit.z + faults.high_backswing, hit.elbow)
         keys.append(
             Key(
                 key.t,
@@ -298,27 +297,44 @@ def with_faults(motion: Motion, faults: Faults) -> list[Key]:
     return keys
 
 
-def build_shot(
-    type_: ShotType, court: tuple[float, float], direction: float, faults: Faults
-) -> BuiltShot:
-    """One shot at a place on the court (metres), hit `direction` degrees right of straight."""
-    motion = MOTIONS[type_]
-    keys = with_faults(motion, faults)
-    times, rows = [key.t for key in keys], [key.numbers() for key in keys]
-    set_time = -0.46 + faults.late
-    side = 1 if court[0] < 7.5 else -1
+def ease(t: float, start: float, end: float) -> float:
+    """From 0 to 1 between two times, starting and stopping gently."""
+    s = min(max((t - start) / (end - start), 0), 1)
+    return s * s * (3 - 2 * s)
 
-    def foot(home: tuple[float, float], t: float, step_from: float, step_to: float) -> Vec:
+
+class SampleShot:
+    """One shot at a place on the court (metres), hit `direction` degrees right of straight."""
+
+    def __init__(
+        self, type_: ShotType, court: tuple[float, float], direction: float, faults: Faults
+    ) -> None:
+        self.type, self.court, self.direction, self.faults = type_, court, direction, faults
+        self.motion = MOTIONS[type_]
+        keys = with_faults(self.motion, faults)
+        self.times, self.rows = [key.t for key in keys], [key.numbers() for key in keys]
+        now = self.body(0)
+        forearm = unit(sub(now["right_wrist"], now["right_elbow"]))
+        self.contact = add(now["right_wrist"], scale(forearm, WRIST_TO_BALL))
+        lift = self.motion.ball_lift
+        self.lands_after = (lift + math.sqrt(lift**2 + 2 * GRAVITY * self.contact[2])) / GRAVITY
+
+    def foot(self, home: tuple[float, float], t: float, step_from: float, step_to: float) -> Vec:
         """The foot slides in from the run-up, lifting on the way, then stays put."""
-        s = min(max((t - step_from) / (step_to - step_from), 0), 1)
-        s = s * s * (3 - 2 * s)
-        x, y = court[0] + home[0] - side * 0.55 * (1 - s), court[1] + home[1] + 0.3 * (1 - s)
+        s = ease(t, step_from, step_to)
+        side = 1 if self.court[0] < 7.5 else -1
+        back = self.motion.back * (1 - ease(t, -1.4, -0.2))
+        ahead = self.motion.ahead * (1 - self.faults.stays_back) * ease(t, 0.15, 1.5)
+        x = self.court[0] + home[0] - side * 0.55 * (1 - s)
+        y = self.court[1] + home[1] + 0.3 * (1 - s) + back + ahead
         return (x, y, ANKLE_HEIGHT + 0.14 * math.sin(math.pi * s))
 
-    def body(t: float) -> dict[str, Vec]:
-        turn, hips_turn, hip_z, lean_x, lean_y, *arms = smooth(times, rows, t)
-        right_foot = foot(motion.feet[0], t, -0.8, set_time - 0.1)
-        left_foot = foot(motion.feet[1], t, -0.7, set_time)
+    def body(self, t: float) -> dict[str, Vec]:
+        """Where each joint is, `t` seconds after contact."""
+        turn, hips_turn, hip_z, lean_x, lean_y, *arms = smooth(self.times, self.rows, t)
+        feet, set_time = self.motion.feet, -0.46 + self.faults.late
+        right_foot = self.foot(feet[0], t, -0.8, set_time - 0.1)
+        left_foot = self.foot(feet[1], t, -0.7, set_time)
         middle = scale(add(right_foot, left_foot), 0.5)
         hips: Vec = (middle[0], middle[1], hip_z)
         chest = add(hips, (lean_x, lean_y, TORSO))
@@ -330,7 +346,7 @@ def build_shot(
         shoulders, hip_line = across(turn, SHOULDER_HALF), across(hips_turn, HIP_HALF)
         r_shoulder, l_shoulder = add(chest, shoulders), sub(chest, shoulders)
         r_hip, l_hip = add(hips, hip_line), sub(hips, hip_line)
-        hit_elbow_side: Vec = (0.6, -0.6, -0.4) if motion.overhead else (0.1, -0.4, -1)
+        hit_elbow_side: Vec = (0.6, -0.6, -0.4) if self.motion.overhead else (0.1, -0.4, -1)
         r_elbow, r_wrist = bend(
             r_shoulder, add(r_shoulder, tuple(arms[:3])), UPPER_ARM, FOREARM, hit_elbow_side
         )
@@ -344,65 +360,61 @@ def build_shot(
         head = add(chest, (0, 0.04, 0.28))
         return {
             "nose": add(head, scale(ahead, 0.1)),
-            "l_eye": add(add(head, scale(ahead, 0.08)), add(scale(look, -0.033), (0, 0, 0.035))),
-            "r_eye": add(add(head, scale(ahead, 0.08)), add(scale(look, 0.033), (0, 0, 0.035))),
-            "l_ear": add(head, scale(look, -0.075)),
-            "r_ear": add(head, scale(look, 0.075)),
-            "l_shoulder": l_shoulder,
-            "r_shoulder": r_shoulder,
-            "l_elbow": l_elbow,
-            "r_elbow": r_elbow,
-            "l_wrist": l_wrist,
-            "r_wrist": r_wrist,
-            "l_hip": l_hip,
-            "r_hip": r_hip,
-            "l_knee": l_knee,
-            "r_knee": r_knee,
-            "l_ankle": l_ankle,
-            "r_ankle": r_ankle,
+            "left_eye": add(add(head, scale(ahead, 0.08)), add(scale(look, -0.033), (0, 0, 0.035))),
+            "right_eye": add(add(head, scale(ahead, 0.08)), add(scale(look, 0.033), (0, 0, 0.035))),
+            "left_ear": add(head, scale(look, -0.075)),
+            "right_ear": add(head, scale(look, 0.075)),
+            "left_shoulder": l_shoulder,
+            "right_shoulder": r_shoulder,
+            "left_elbow": l_elbow,
+            "right_elbow": r_elbow,
+            "left_wrist": l_wrist,
+            "right_wrist": r_wrist,
+            "left_hip": l_hip,
+            "right_hip": r_hip,
+            "left_knee": l_knee,
+            "right_knee": r_knee,
+            "left_ankle": l_ankle,
+            "right_ankle": r_ankle,
         }
 
-    now = body(0)
-    contact = add(now["r_wrist"], scale(unit(sub(now["r_wrist"], now["r_elbow"])), WRIST_TO_BALL))
-    a = math.radians(direction)
-    ball_out: Vec = (
-        motion.ball_speed * math.sin(a),
-        motion.ball_speed * math.cos(a),
-        motion.ball_lift,
-    )
-
-    def ball(t: float) -> Vec:
-        velocity = motion.ball_in if t < 0 else ball_out
-        x, y, z = add(contact, scale(velocity, t))
+    def ball(self, t: float) -> Vec:
+        a, speed = math.radians(self.direction), self.motion.ball_speed
+        after = (speed * math.sin(a), speed * math.cos(a), self.motion.ball_lift)
+        x, y, z = add(self.contact, scale(self.motion.ball_in if t < 0 else after, t))
         return (x, y, abs(z - GRAVITY / 2 * t * t))
 
-    frames = []
-    for i in range(-FRAMES_BEFORE, FRAMES_AFTER + 1):
-        t = i / FPS
-        pose = [(*project(joint), 0.9) for joint in body(t).values()]
-        bx, by = project(ball(t))
-        in_frame = 0 <= bx <= 1 and 0 <= by <= 1
-        frames.append(TrackFrame(pose=pose, ball=(bx, by) if in_frame else None))
 
-    hips = scale(add(now["r_hip"], now["l_hip"]), 0.5)
-    chest = scale(add(now["r_shoulder"], now["l_shoulder"]), 0.5)
-    turns = [abs(smooth(times, rows, i / FPS)[0]) for i in range(-FRAMES_BEFORE, 1)]
-    return BuiltShot(
-        track=Track(fps=FPS, contact_frame=FRAMES_BEFORE, frames=frames),
-        values={
-            "contact_height": round((contact[2] - now["r_shoulder"][2]) * 100),
-            "elbow_angle": round(angle(now["r_shoulder"], now["r_elbow"], now["r_wrist"])),
-            "knee_angle": round(
-                min(
-                    angle(now["r_hip"], now["r_knee"], now["r_ankle"]),
-                    angle(now["l_hip"], now["l_knee"], now["l_ankle"]),
-                )
-            ),
-            "shoulder_turn": round(max(turns)),
-            "contact_in_front": round((contact[1] - chest[1]) * 100),
-            "set_before_contact": round(-set_time, 2),
-            "ball_height": round(contact[2], 2),
-            "ball_distance": round(math.hypot(contact[0] - hips[0], contact[1] - hips[1]), 2),
-            "ball_direction": round(direction),
-        },
+def film(shots: list[tuple[float, SampleShot]], seen_by: Camera) -> Tracks:
+    """What a tracker would find in a video of these shots, each with its time in seconds. The
+    player is only in view around each shot."""
+    frames = round((shots[-1][0] + SECONDS_AROUND) * FPS) + 1
+    keypoints = np.full((frames, len(KEYPOINTS), 3), np.nan)
+    floor, ball = np.full((frames, 2), np.nan), np.full((frames, 3), np.nan)
+    around = round(SECONDS_AROUND * FPS)
+    for time, shot in shots:
+        contact = round(time * FPS)
+        moments = [i / FPS for i in range(-around, around + 1)]
+        part = slice(contact - around, contact + around + 1)
+        bodies = np.array([list(shot.body(t).values()) for t in moments])
+        keypoints[part, :17, :2] = seen_by.project(bodies)
+        keypoints[part, :17, 2] = 0.9
+        floor[part] = bodies[:, 15:17, :2].mean(axis=1)
+        path = seen_by.project(np.array([shot.ball(t) for t in moments]))
+        inside = ((path >= 0) & (path <= 1)).all(axis=1)
+        ball[part, :2] = np.where(inside[:, None], path, np.nan)
+        ball[part, 2] = np.where(inside, 0.9, np.nan)
+    joints = keypoints[:, :17, :2]
+    boxes = np.concatenate([joints.min(axis=1), joints.max(axis=1)], axis=1)
+    return Tracks(
+        fps=FPS,
+        width=WIDTH,
+        height=HEIGHT,
+        times=np.arange(frames) / FPS,
+        players=[PlayerTrack(PlayerPosition.NEAR_RIGHT, keypoints, boxes, floor)],
+        ball=ball,
+        ball_filled=np.zeros(frames, bool),
+        camera=seen_by,
+        models={"all": "made up"},
+        test_only=False,
     )

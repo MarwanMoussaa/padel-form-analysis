@@ -7,9 +7,19 @@ from sqlalchemy.orm import Session
 from app.db import get_engine
 from app.models import SessionRow
 from app.results import save_analysis
-from app.sample_motion import Faults, build_shot
-from app.samples import SESSIONS, build_analysis
-from app.schemas import Analysis, Certainty, MeasureKey, Measurement, Shot, ShotType
+from app.samples import SESSIONS, build_sample
+from app.schemas import (
+    Analysis,
+    Certainty,
+    MeasureKey,
+    Measurement,
+    Shot,
+    ShotType,
+    Track,
+    TrackFrame,
+)
+
+TRACK = Track(fps=30, contact_frame=0, frames=[TrackFrame(pose=None, ball=(0.5, 0.5))])
 
 
 def a_shot(number, elbow, certainty=Certainty.SURE, type_=ShotType.BANDEJA):
@@ -24,7 +34,7 @@ def a_shot(number, elbow, certainty=Certainty.SURE, type_=ShotType.BANDEJA):
                 key=MeasureKey.ELBOW_ANGLE, value=elbow, low=140, high=170, certainty=certainty
             )
         ],
-        track=build_shot(type_, (5, 5), 0, Faults()).track,
+        track=TRACK,
     )
 
 
@@ -78,13 +88,14 @@ def test_clearing_samples_keeps_real_sessions(client):
 
 def test_sample_fixes_only_name_shots_that_missed_the_range():
     for seed, sample in enumerate(SESSIONS, start=1):
-        analysis = build_analysis(sample, seed)
+        analysis = build_sample(sample, seed)
         shots = {shot.number: shot for shot in analysis.shots}
         for fix in analysis.fixes:
             for number in fix.shot_numbers:
                 assert shots[number].type is fix.shot_type
                 found = next(m for m in shots[number].measurements if m.key is fix.measure)
-                assert not found.low <= found.value <= found.high
+                too_low = found.low is not None and found.value < found.low
+                assert too_low or (found.high is not None and found.value > found.high)
 
 
 def test_a_new_result_replaces_the_old_one(client):

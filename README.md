@@ -4,7 +4,7 @@ Computer vision analysis of padel technique from training clips and full matches
 
 Upload a clip or a match, choose what to analyse, and get every form fix that matters, ordered from most to least important, with side-by-side comparison and a history of your form over time.
 
-**Status:** the app's first pages work with real uploads and with sample data. No video analysis is implemented yet, so an uploaded video is saved and waits.
+**Status:** the app's first pages work with real uploads and with sample data. The form checks for the forehand, backhand and bandeja are built, but not yet connected to a tracker, so an uploaded video is saved and waits.
 
 ## Layout
 
@@ -56,6 +56,12 @@ After changing the backend's routes or `schemas.py`, update the web app's types:
 
 ```powershell
 .\scripts\types.ps1
+```
+
+After changing a form rule or adding professional shots, calculate the good ranges again from the `backend` folder:
+
+```powershell
+.\.venv\Scripts\python -m app.form.ranges
 ```
 
 After changing `backend/app/models.py`, add a migration from the `backend` folder. The app applies it at the next start:

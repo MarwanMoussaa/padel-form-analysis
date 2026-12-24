@@ -76,13 +76,19 @@ class MeasureKey(StrEnum):
     # Body, all at contact unless the name says otherwise
     CONTACT_HEIGHT = "contact_height"  # cm above the hitting shoulder, negative is below
     ELBOW_ANGLE = "elbow_angle"  # degrees, 180 is a straight arm
-    KNEE_ANGLE = "knee_angle"  # degrees at the more bent knee, 180 is a straight leg
-    SHOULDER_TURN = "shoulder_turn"  # most degrees turned away from the net before contact
-    CONTACT_IN_FRONT = "contact_in_front"  # cm the ball is in front of the chest
-    SET_BEFORE_CONTACT = "set_before_contact"  # seconds with the feet settled
+    KNEE_ANGLE = "knee_angle"  # degrees at the more bent knee, from the side
+    SHOULDER_TURN = "shoulder_turn"  # most degrees turned from the net before contact, 90 side-on
+    TURN_MOVING_BACK = "turn_moving_back"  # average degrees turned while moving back
+    HIP_HEIGHT = "hip_height"  # lowest just before contact, as % of standing hip height
+    SET_BEFORE_CONTACT = "set_before_contact"  # seconds that at least one foot has been still
+    BACKSWING_HEIGHT = "backswing_height"  # cm the racket hand gets above the shoulder
+    ELBOW_HEIGHT = "elbow_height"  # cm the hitting elbow gets above the shoulder before the swing
+    FREE_HAND_HEIGHT = "free_hand_height"  # cm the free hand gets above the shoulder beforehand
+    MOVE_FORWARD = "move_forward"  # metres towards the net in the 1.5 s after contact
+    CONTACT_IN_FRONT = "contact_in_front"  # cm the ball is in front of the chest, from the side
     # Ball
     BALL_HEIGHT = "ball_height"  # metres above the ground
-    BALL_DISTANCE = "ball_distance"  # metres from the hips to the ball, along the ground
+    BALL_DISTANCE = "ball_distance"  # metres from the hips to the ball, to the side
     BALL_DIRECTION = "ball_direction"  # degrees off straight ahead, positive is to the right
 
 
@@ -196,6 +202,7 @@ class SessionCreate(BaseModel):
     camera_angle: CameraAngle = CameraAngle.BACK
     player_position: PlayerPosition
     handedness: Handedness
+    height_cm: int | None = Field(default=None, ge=100, le=230)
     focus: Focus = Focus.EVERYTHING
     shot_types: list[ShotType] = []
 
@@ -228,6 +235,7 @@ class SessionSummary(BaseModel):
     camera_angle: CameraAngle
     player_position: PlayerPosition
     handedness: Handedness
+    height_cm: int | None
     focus: Focus
     shot_types: list[ShotType]
     status: Status

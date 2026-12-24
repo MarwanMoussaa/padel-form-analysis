@@ -31,6 +31,7 @@ class SessionRow(Base):
     camera_angle: Mapped[str] = mapped_column(String(20))
     player_position: Mapped[str] = mapped_column(String(20))
     handedness: Mapped[str] = mapped_column(String(20))
+    height_cm: Mapped[int | None]
     focus: Mapped[str] = mapped_column(String(20))
     shot_types: Mapped[list[Any]] = mapped_column(default=list)
     status: Mapped[str] = mapped_column(String(20), default=Status.AWAITING_VIDEO.value)

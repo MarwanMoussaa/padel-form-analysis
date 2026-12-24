@@ -1,0 +1,138 @@
+{
+  "about": "Calculated by app/form/ranges.py. Do not edit by hand. Lengths are for a player 1.80 m tall.",
+  "source": "PadelTracker100, https://doi.org/10.5281/zenodo.14653706, CC BY 4.0. Measured from its body and ball labels.",
+  "shots": {
+    "forehand": {
+      "shoulder_turn": {
+        "low": 60,
+        "high": null,
+        "professional_shots": 90,
+        "share_in_range": 0.74,
+        "share_flagged": 0.06
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 90,
+        "share_in_range": 0.9,
+        "share_flagged": 0.04
+      },
+      "set_before_contact": {
+        "low": 0.2,
+        "high": null,
+        "professional_shots": 90,
+        "share_in_range": 0.74,
+        "share_flagged": 0.06
+      },
+      "ball_distance": {
+        "low": 0.6,
+        "high": 1.1,
+        "professional_shots": 90,
+        "share_in_range": 0.7,
+        "share_flagged": 0.1
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 90,
+        "share_in_range": 0.96,
+        "share_flagged": 0.02
+      }
+    },
+    "backhand": {
+      "shoulder_turn": {
+        "low": 70,
+        "high": null,
+        "professional_shots": 75,
+        "share_in_range": 0.79,
+        "share_flagged": 0.03
+      },
+      "hip_height": {
+        "low": null,
+        "high": 85,
+        "professional_shots": 75,
+        "share_in_range": 0.88,
+        "share_flagged": 0.04
+      },
+      "set_before_contact": {
+        "low": 0.2,
+        "high": null,
+        "professional_shots": 75,
+        "share_in_range": 0.8,
+        "share_flagged": 0.03
+      },
+      "ball_distance": {
+        "low": 0.4,
+        "high": 0.95,
+        "professional_shots": 75,
+        "share_in_range": 0.65,
+        "share_flagged": 0.09
+      },
+      "backswing_height": {
+        "low": null,
+        "high": 0,
+        "professional_shots": 75,
+        "share_in_range": 0.97,
+        "share_flagged": 0.01
+      }
+    },
+    "bandeja": {
+      "shoulder_turn": {
+        "low": 70,
+        "high": null,
+        "professional_shots": 52,
+        "share_in_range": 0.9,
+        "share_flagged": 0.04
+      },
+      "turn_moving_back": {
+        "low": 75,
+        "high": null,
+        "professional_shots": 46,
+        "share_in_range": 0.89,
+        "share_flagged": 0.07
+      },
+      "contact_height": {
+        "low": 35,
+        "high": 75,
+        "professional_shots": 52,
+        "share_in_range": 0.81,
+        "share_flagged": 0.02
+      },
+      "elbow_angle": {
+        "low": 145,
+        "high": null,
+        "professional_shots": 52,
+        "share_in_range": 0.87,
+        "share_flagged": 0.04
+      },
+      "ball_distance": {
+        "low": 0.5,
+        "high": 0.95,
+        "professional_shots": 52,
+        "share_in_range": 0.85,
+        "share_flagged": 0.06
+      },
+      "elbow_height": {
+        "low": -15,
+        "high": null,
+        "professional_shots": 52,
+        "share_in_range": 0.83,
+        "share_flagged": 0.0
+      },
+      "free_hand_height": {
+        "low": 0,
+        "high": null,
+        "professional_shots": 52,
+        "share_in_range": 1.0,
+        "share_flagged": 0.0
+      },
+      "move_forward": {
+        "low": 0.95,
+        "high": null,
+        "professional_shots": 52,
+        "share_in_range": 0.73,
+        "share_flagged": 0.13
+      }
+    }
+  }
+}

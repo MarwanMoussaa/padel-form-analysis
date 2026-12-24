@@ -179,15 +179,22 @@ function Report({ session }: { session: SessionDetail }) {
           />
           {view === 'fixes' && (
             <>
-              <section className="card">
-                <h2>{sure.length > 0 ? 'What to fix, most important first' : 'Nothing to fix'}</h2>
-                {sure.length === 0 && <p>No problem repeated often enough to matter.</p>}
-                <FixList fixes={sure} shots={shots} selected={fix} onSelect={toggleFix} />
-              </section>
+              {(sure.length > 0 || notSure.length === 0) && (
+                <section className="card">
+                  <h2>
+                    {sure.length > 0 ? 'What to fix, most important first' : 'Nothing to fix'}
+                  </h2>
+                  {sure.length === 0 && <p>No problem repeated often enough to matter.</p>}
+                  <FixList fixes={sure} shots={shots} selected={fix} onSelect={toggleFix} />
+                </section>
+              )}
               {notSure.length > 0 && (
                 <section className="card">
                   <h2>Not sure</h2>
-                  <p className="soft">The camera didn't see enough to be certain about these.</p>
+                  <p className="soft">
+                    These may need work, most important first. Either the camera didn't see enough,
+                    or the limit behind the tip hasn't been checked on real videos yet.
+                  </p>
                   <FixList
                     fixes={notSure}
                     shots={shots}
@@ -299,7 +306,11 @@ function ShotRow({ session, shot }: { session: SessionDetail; shot: ShotSummary 
         </span>
       </span>
       <span className="row-end">
-        {all ? `${good} of ${all} in range` : 'Position only'}
+        {all
+          ? `${good} of ${all} in range`
+          : shot.measurements.length > 0
+            ? 'Not judged'
+            : 'Position only'}
         {all > 0 && <Meter share={good / all} />}
       </span>
       <Icon name="right" />
