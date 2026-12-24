@@ -48,6 +48,37 @@ class Path:
         return bool(np.linalg.norm(places.max(axis=0) - places.min(axis=0)) >= MOVES)
 
 
+def drop_bodies(spots: np.ndarray, points: np.ndarray, aspect: float) -> np.ndarray:
+    """Leave out spots on a player's head, and faint ones on the trunk.
+
+    When a player hides the ball, the network tends to mark a face, a logo or a belt instead.
+    points: (players, frames, 23, 3) body points as fractions of the frame.
+    """
+    shape = np.array([1, 1 / aspect])
+    places = spots[..., :2] * shape
+    on_head, on_trunk = np.zeros(spots.shape[:2], bool), np.zeros(spots.shape[:2], bool)
+    for player in points:
+        joints = player[..., :2] * shape
+        shoulders, hips = joints[:, 5:7].mean(axis=1), joints[:, 11:13].mean(axis=1)
+        up = shoulders - hips
+        length = np.linalg.norm(up, axis=1)
+        wide = np.linalg.norm(joints[:, 5] - joints[:, 6], axis=1)
+        half = np.maximum(wide, 0.4 * length) * 0.55
+        with np.errstate(invalid="ignore", divide="ignore"):
+            up = up / length[:, None]
+            away = places - hips[:, None]
+            # Along the spine, 0 at the hips and 1 at the shoulders, and to its side
+            along = (away * up[:, None]).sum(axis=2) / length[:, None]
+            aside = np.abs(away[..., 0] * up[:, None, 1] - away[..., 1] * up[:, None, 0])
+            on_trunk |= (along > -0.25) & (along <= 1.1) & (aside < half[:, None])
+            on_head |= (along > 1.1) & (along < 1.75) & (aside < 0.3 * length[:, None])
+    out = spots.copy()
+    out[on_head | (on_trunk & (spots[..., 2] < BRIGHT))] = np.nan
+    # Keep the brightest first
+    order = np.argsort(-np.nan_to_num(out[..., 2]), axis=1, kind="stable")
+    return np.take_along_axis(out, order[..., None], axis=1)
+
+
 def follow_ball(spots: np.ndarray, times: np.ndarray, aspect: float) -> np.ndarray:
     """spots: (frames, spots, 3), x and y as fractions of the frame and how bright each one is.
 

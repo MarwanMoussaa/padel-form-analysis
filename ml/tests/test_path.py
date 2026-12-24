@@ -1,6 +1,6 @@
 import numpy as np
 
-from tracker.path import follow_ball
+from tracker.path import drop_bodies, follow_ball
 
 FRAMES, ASPECT = 60, 16 / 9
 TIMES = np.arange(FRAMES) / 60
@@ -61,3 +61,21 @@ def test_a_hit_starts_a_new_path():
     ball[30:, 0] = 2 * ball[30, 0] - ball[30:, 0]
     found = follow_ball(spots(ball, np.full(FRAMES, 0.7), 0), TIMES, ASPECT)
     assert np.isfinite(found[:, 0]).mean() > 0.95
+
+
+def test_drops_faces_and_belts_but_not_a_ball_beside_the_body():
+    points = np.full((1, 1, 23, 3), 0.9)
+    points[0, 0, [5, 6], :2] = (0.48, 0.4), (0.52, 0.4)
+    points[0, 0, [11, 12], :2] = (0.49, 0.6), (0.51, 0.6)
+    face, belt, beside = (0.5, 0.32, 0.6), (0.5, 0.59, 0.4), (0.57, 0.5, 0.3)
+    in_front = (0.5, 0.5, 0.55)
+    seen = np.array([[face, in_front, belt, beside, (np.nan,) * 3]])
+    kept = drop_bodies(seen, points, ASPECT)[0]
+    np.testing.assert_allclose(kept[:2], [in_front, beside])
+    assert np.isnan(kept[2:]).all()
+
+
+def test_keeps_every_spot_when_no_player_is_seen():
+    seen = spots(flight(), np.full(FRAMES, 0.4))
+    nobody = np.full((2, FRAMES, 23, 3), np.nan)
+    np.testing.assert_array_equal(drop_bodies(seen, nobody, ASPECT), seen)

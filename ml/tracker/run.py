@@ -15,9 +15,10 @@ import numpy as np
 import torch
 
 from app.tracks import KEYPOINTS, PlayerTrack, Tracks
+from tracker import room_for_models
 from tracker.ball import TrackNet, empty_court, fill_gaps, heat_maps, load_ball_model, shrink, spots
 from tracker.court import calibrate
-from tracker.path import follow_ball
+from tracker.path import drop_bodies, follow_ball
 from tracker.people import BATCH, BodyModel, PeopleFinder, RFDETRBody
 from tracker.players import People, follow, looks_of, standing
 from tracker.sides import untangle
@@ -29,6 +30,7 @@ BODY_BATCH = 2 * BATCH
 def find_people(video: Path, finder: PeopleFinder) -> tuple[list[People], np.ndarray]:
     people, times = [], []
     for part in batched(read_frames(video), BATCH, strict=False):
+        room_for_models()
         seconds, pictures = zip(*part, strict=True)
         for picture, (boxes, scores) in zip(pictures, finder.find(pictures), strict=True):
             people.append(People(boxes, scores, looks_of(picture, boxes)))
@@ -36,11 +38,14 @@ def find_people(video: Path, finder: PeopleFinder) -> tuple[list[People], np.nda
     return people, np.array(times)
 
 
-def find_ball(video: Path, model: TrackNet, times: np.ndarray, aspect: float) -> np.ndarray:
+def find_ball(
+    video: Path, model: TrackNet, times: np.ndarray, aspect: float, bodies: np.ndarray
+) -> np.ndarray:
     """(frames, 3): x and y as fractions of the frame, and how sure the network is."""
     court = empty_court(shrink(p) for p in read_some(video, 150))
     heat = heat_maps(model, (shrink(p) for _, p in read_frames(video)), court)
-    return follow_ball(np.array([spots(one) for one in heat]), times, aspect)
+    found = np.array([spots(one) for one in heat])
+    return follow_ball(drop_bodies(found, bodies, aspect), times, aspect)
 
 
 def find_bodies(video: Path, body: BodyModel, boxes: np.ndarray) -> np.ndarray:
@@ -50,6 +55,7 @@ def find_bodies(video: Path, body: BodyModel, boxes: np.ndarray) -> np.ndarray:
     waiting: list[tuple[int, int, np.ndarray]] = []
 
     def run() -> None:
+        room_for_models()
         found = body.points([w[2] for w in waiting], [boxes[p, t] for p, t, _ in waiting])
         for (p, t, _), points in zip(waiting, found, strict=True):
             out[p, t, : len(points)] = points
@@ -92,7 +98,8 @@ def track(
     points[..., :2] /= size
     boxes /= np.tile(size, 2)
     models["ball"] = ball_weights.stem
-    path = find_ball(video, load_ball_model(ball_weights), times, info.width / info.height)
+    aspect = info.width / info.height
+    path = find_ball(video, load_ball_model(ball_weights), times, aspect, points)
     filled = fill_gaps(path, times)
     return Tracks(
         fps=info.fps,
