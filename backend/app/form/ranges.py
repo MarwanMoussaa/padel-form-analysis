@@ -22,10 +22,23 @@ SHOTS = Path(__file__).parents[2] / "reference" / "pro_shots.csv"
 RESULT = Path(__file__).with_name("ranges.json")
 REFERENCE_HEIGHT = 1.8
 
-# Shots after the glass were not labelled apart, so they are in with the others
-SAME_SHOTS = {
-    ShotType.FOREHAND_OFF_GLASS: ShotType.FOREHAND,
-    ShotType.BACKHAND_OFF_GLASS: ShotType.BACKHAND,
+DIRECT = ("direct", "side_glass")
+LEARN_FROM: dict[ShotType, dict[str, tuple[str, ...]]] = {
+    ShotType.FOREHAND: {"shot": ("forehand",), "arrival": DIRECT},
+    ShotType.FOREHAND_LOB: {"shot": ("forehand",), "arrival": DIRECT},
+    ShotType.FOREHAND_OFF_GLASS: {"shot": ("forehand",), "arrival": ("back_glass",)},
+    ShotType.BACKHAND: {"shot": ("backhand",), "arrival": DIRECT},
+    ShotType.BACKHAND_LOB: {"shot": ("backhand",), "arrival": DIRECT},
+    ShotType.BACKHAND_OFF_GLASS: {"shot": ("backhand",), "arrival": ("back_glass",)},
+    ShotType.BANDEJA: {"shot": ("bandeja",)},
+}
+"""The professional shots behind each good range: the rows of the file with these values. After the
+side glass players turn as for a direct shot, and after the back glass much further. A lob looks
+like a drive until the hit, so the two share their shots."""
+
+EXCEPTIONS: dict[tuple[ShotType, MeasureKey], dict[str, tuple[str, ...]]] = {
+    # The one difference: professionals keep the ball further away in a backhand lob
+    (ShotType.BACKHAND_LOB, MeasureKey.BALL_DISTANCE): {"shot": ("backhand",), "flight": ("lob",)},
 }
 
 
@@ -37,7 +50,7 @@ class Range:
 
 def good_range(type_: ShotType, measure: MeasureKey, height: float) -> Range:
     """The good range for a player this many metres tall."""
-    found = _stored()[SAME_SHOTS.get(type_, type_)][measure]
+    found = _stored()[type_][measure]
     size = growth(measure, height)
     low, high = (None if end is None else end * size for end in (found["low"], found["high"]))
     return Range(low, high)
@@ -54,13 +67,15 @@ def _stored() -> dict[str, dict[str, dict[str, float | None]]]:
 
 
 def calculate(rows: list[dict[str, str]]) -> dict[str, dict[str, dict[str, object]]]:
-    shots = {}
-    for type_, rules in RULES.items():
-        if type_ in SAME_SHOTS:
-            continue
-        mine = [row for row in rows if row["shot"] == type_]
-        shots[type_.value] = {rule.measure.value: _summary(rule, mine) for rule in rules}
-    return shots
+    def learn(type_: ShotType, rule: Rule) -> dict[str, object]:
+        wanted = EXCEPTIONS.get((type_, rule.measure), LEARN_FROM[type_])
+        mine = [row for row in rows if all(row[key] in wanted[key] for key in wanted)]
+        return _summary(rule, mine)
+
+    return {
+        type_.value: {rule.measure.value: learn(type_, rule) for rule in rules}
+        for type_, rules in RULES.items()
+    }
 
 
 def _summary(rule: Rule, rows: list[dict[str, str]]) -> dict[str, object]:

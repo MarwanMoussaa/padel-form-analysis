@@ -300,6 +300,29 @@ def test_ranges_are_up_to_date():
     assert json.loads(json.dumps(calculate(rows))) == stored
 
 
+def test_good_ranges_leave_out_volleys_and_unclear_shots():
+    with SHOTS.open(newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    kept = [row for row in rows if row["shot"] == BANDEJA or row["arrival"] not in ("", "volley")]
+    assert len(kept) < len(rows)
+    assert calculate(kept) == calculate(rows)
+
+
+def test_shots_off_the_back_glass_have_their_own_turn():
+    def turn(type_):
+        return good_range(type_, K.SHOULDER_TURN, HEIGHT).low
+
+    for direct, lob, off_glass in (
+        (FH, ShotType.FOREHAND_LOB, ShotType.FOREHAND_OFF_GLASS),
+        (BH, ShotType.BACKHAND_LOB, ShotType.BACKHAND_OFF_GLASS),
+    ):
+        assert turn(lob) == turn(direct) < 90 < turn(off_glass)
+        # Side-on is plenty for a direct shot, and still short of the range after the glass
+        readings = {K.SHOULDER_TURN: Reading(85, True)}
+        assert [m.value >= m.low for m in judge(direct, readings, HEIGHT)] == [True]
+        assert [m.value >= m.low for m in judge(off_glass, readings, HEIGHT)] == [False]
+
+
 def test_limits_rarely_flag_professionals():
     with SHOTS.open(newline="", encoding="utf-8") as file:
         shots = calculate(list(csv.DictReader(file)))
@@ -353,7 +376,7 @@ def test_fixes_are_unsure_until_their_limit_was_checked():
     assert fix.certainty is Certainty.NOT_SURE
 
 
-@pytest.mark.parametrize("type_", [FH, BH, BANDEJA])
+@pytest.mark.parametrize("type_", RULES)
 def test_a_sure_fix_is_rarely_wrong(type_):
     for rule in RULES[type_]:
         if rule.measure not in CHECKED:
