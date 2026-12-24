@@ -54,10 +54,10 @@ def ball_labels(match: str) -> np.ndarray:
     return out
 
 
-def shrink_match(match: str) -> None:
+def shrink_match(match: str, most: int | None = None) -> None:
     """Keep every frame at the network's size, so training doesn't wait for video decoding."""
     video = DATA / f"{match}_final.mp4"
-    count = len(ball_labels(match))
+    count = len(ball_labels(match)[:most])
     path = DATA / f"{match}_small.npy"
     small = np.lib.format.open_memmap(path, "w+", np.uint8, (count, SIZE[1], SIZE[0], 3))
     # ffmpeg is six times as fast as reading full frames here and shrinking them
@@ -70,7 +70,9 @@ def shrink_match(match: str) -> None:
             some = np.frombuffer(raw, np.uint8).reshape(-1, *small.shape[1:])[: count - read]
             small[read : read + len(some)] = some
             read += len(some)
-        extra = len(reader.stdout.read()) // frame
+        # Without a limit, the video must end where the labels do
+        extra = 0 if most else len(reader.stdout.read()) // frame
+        reader.kill()
     small.flush()
     print(f"{match}: {read} frames for {count} labels, {extra} left over")
 
@@ -250,7 +252,9 @@ def check(weights: Path, match: str, first: int, count: int) -> dict[str, float]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     todo = parser.add_subparsers(dest="what", required=True)
-    todo.add_parser("frames").add_argument("--match", choices=MATCHES, required=True)
+    frames = todo.add_parser("frames")
+    frames.add_argument("--match", choices=MATCHES, required=True)
+    frames.add_argument("--most", type=int, help="stop after this many frames")
     learn = todo.add_parser("train")
     learn.add_argument("name")
     learn.add_argument("--blank", action="store_true")
@@ -266,7 +270,7 @@ def main() -> None:
     test.add_argument("--count", type=int, default=3000)
     args = parser.parse_args()
     if args.what == "frames":
-        shrink_match(args.match)
+        shrink_match(args.match, args.most)
     elif args.what == "train":
         train(args.name, args.start, args.blank, args.steps, args.batch, args.rate)
     else:
