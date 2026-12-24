@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api, IS_PREVIEW } from '../api'
 import { useSessions } from '../queries'
+import { Icon } from './Icon'
 
 /** Grey blocks in the shape of a page, so nothing jumps when the real one arrives. */
 export function Loading() {
@@ -37,7 +38,7 @@ export function ErrorPage(props: { error: Error; retry?: () => void }) {
   )
 }
 
-/** Says clearly where the samples come from, and that they are not the player's own. */
+/** Says that these are samples on one line, and where they come from once opened. */
 export function SampleNote() {
   const client = useQueryClient()
   const { data: sessions } = useSessions()
@@ -47,9 +48,12 @@ export function SampleNote() {
     onSuccess: () => client.invalidateQueries(),
   })
   return (
-    <div className="sample-note">
+    <details className="sample-note">
+      <summary>
+        Sample data, not your own shots
+        <Icon name="down" />
+      </summary>
       <p>
-        <strong>Sample data.</strong>{' '}
         {filmed ? (
           <>
             Real shots from a 2022 professional final, tracked by{' '}
@@ -73,7 +77,7 @@ export function SampleNote() {
         </button>
       )}
       {clear.error && <p role="alert">{clear.error.message}</p>}
-    </div>
+    </details>
   )
 }
 

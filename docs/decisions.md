@@ -16,6 +16,7 @@
 - **Every page with samples says where they come from.** They leave the history as soon as a real result exists.
 - **Over a video, the lines follow the frame on screen.** A video never keeps exact time, so lines that follow the clock drift off the player.
 - **One palette, with one meaning per colour.** It comes from the colours a padel court may have, and a test keeps other colours out. See [design.md](design.md).
+- **Adding a video goes one step at a time.** The step is in the address, so the back button returns to the previous step and keeps the chosen video.
 - **What a report shows is kept in its address.** Going back from a shot returns to the same list, fix and shot.
 - **`web/src/core` is kept free of React and the browser page**, so the mobile app can use it as it is.
 - **Not built yet:** the analysis itself, a job queue, accounts, hosting, resumable uploads and reference clips of top players.

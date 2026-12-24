@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Fold } from '../components/Fold'
 import { Icon } from '../components/Icon'
 import { Empty, ErrorNote, ErrorPage, Loading, SampleNote } from '../components/Notes'
 import { PageHead } from '../components/PageHead'
@@ -59,30 +60,9 @@ function Pair({ history, type }: { history: History; type: ShotType }) {
   const error = then.error ?? now.error
 
   const isSample = then.session?.is_sample || now.session?.is_sample
-  const [, setParams] = useSearchParams()
-
-  function swap() {
-    const next = new URLSearchParams({ type })
-    for (const [name, side] of Object.entries({ a: now, b: then })) {
-      next.set(name, side.session!.id)
-      next.set(`${name}Shot`, String(side.number))
-    }
-    setParams(next, { replace: true, preventScrollReset: true })
-  }
-
   const pickers = (
     <div className="pickers">
       <Picker label="Then" tone="then" side={then} history={history} type={type} />
-      <button
-        type="button"
-        className="round"
-        aria-label="Swap then and now"
-        title="Swap"
-        disabled={!then.shot || !now.shot}
-        onClick={swap}
-      >
-        <Icon name="swap" />
-      </button>
       <Picker label="Now" tone="now" side={now} history={history} type={type} />
     </div>
   )
@@ -91,7 +71,7 @@ function Pair({ history, type }: { history: History; type: ShotType }) {
       {isSample && <SampleNote />}
       {error && <ErrorNote error={error} />}
       {then.session && then.session.id === now.session?.id && then.number === now.number && (
-        <p className="note">Both sides show the same shot. Pick another session or shot.</p>
+        <p className="note">Both sides show the same shot. Pick another video or shot.</p>
       )}
       {then.session && now.session && then.shot && now.shot ? (
         <Players
@@ -170,7 +150,7 @@ function Picker({ label, tone, side, history, type }: PickerProps) {
     <div className="picker">
       <span className={`key ${tone}`}>{label}</span>
       <PickCard
-        label={`${label}: session`}
+        label={`${label}: video`}
         title={session ? formatDay(session.recorded_on) : 'Loading…'}
         text={session?.title}
         value={session?.id ?? ''}
@@ -308,37 +288,51 @@ function Differences({ then, now }: { then: Chosen; now: Chosen }) {
     name,
     pairs: pairs.filter(({ change }) => changes.includes(change)),
   }))
+  const [better, worse, same, unjudged] = groups
   return (
     <div className="report-right">
       <section className="card">
         <h2>What changed</h2>
         <dl className="stats">
-          {groups.slice(0, 3).map((group) => (
+          {[better, worse, same].map((group) => (
             <div key={group.name}>
               <dd>{group.pairs.length}</dd>
               <dt>{group.name.toLowerCase()}</dt>
             </div>
           ))}
         </dl>
-        {groups.map(
+        {[better, worse, same].map(
           (group) =>
             group.pairs.length > 0 && (
               <div key={group.name} className="change-group">
                 <h3>{group.name}</h3>
-                <ul className="differences">
-                  {group.pairs.map((pair) => (
-                    <Difference key={pair.after.key} {...pair} />
-                  ))}
-                </ul>
+                <Pairs pairs={group.pairs} open={group !== same} />
               </div>
             ),
         )}
       </section>
+      {unjudged.pairs.length > 0 && (
+        <Fold title={`${unjudged.pairs.length} more, not judged`}>
+          <Pairs pairs={unjudged.pairs} open={false} />
+        </Fold>
+      )}
       <div className="actions">
         <ShotLink chosen={then} tone="then" />
         <ShotLink chosen={now} tone="now" />
       </div>
     </div>
+  )
+}
+
+function Pairs({ pairs, open }: { pairs: DifferenceProps[]; open: boolean }) {
+  return (
+    <ul className="lines">
+      {pairs.map((pair) => (
+        <li key={pair.after.key}>
+          <Difference {...pair} open={open} />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -360,12 +354,12 @@ interface DifferenceProps {
   change: Change
 }
 
-function Difference({ before, after, change }: DifferenceProps) {
+function Difference({ before, after, change, open }: DifferenceProps & { open: boolean }) {
   const range = formatRange(after.key, after.low, after.high)
   return (
-    <li>
-      <strong>{MEASURES[after.key].name}</strong>
-      <span className="values">
+    <details open={open}>
+      <summary>
+        <strong>{MEASURES[after.key].name}</strong>
         <span className="key then">
           <span className="hidden">Then </span>
           {formatValue(before.key, before.value)}
@@ -374,7 +368,8 @@ function Difference({ before, after, change }: DifferenceProps) {
           <span className="hidden">Now </span>
           {formatValue(after.key, after.value)}
         </span>
-      </span>
+        <Icon name="down" />
+      </summary>
       <RangeTrack
         measure={after.key}
         low={after.low}
@@ -388,6 +383,6 @@ function Difference({ before, after, change }: DifferenceProps) {
         <span>{range ? `Good range ${range}` : MEASURES[after.key].help}</span>
         <b className={change}>{CHANGE_NAMES[change]}</b>
       </div>
-    </li>
+    </details>
   )
 }

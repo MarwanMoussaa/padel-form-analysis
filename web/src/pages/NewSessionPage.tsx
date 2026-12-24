@@ -1,7 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { Choice } from '../components/Choice'
 import { FilmingTips } from '../components/FilmingTips'
+import { Fold } from '../components/Fold'
 import { Icon } from '../components/Icon'
 import { ErrorNote } from '../components/Notes'
 import { PageHead } from '../components/PageHead'
@@ -44,7 +46,12 @@ function rememberedHand(): Handedness | null {
   return hand === 'left' || hand === 'right' ? hand : null
 }
 
+const STEPS = ['Your video', 'You on the court', 'What to analyse']
+
+/** One step at a time. The step is in the address, so going back never loses the chosen video. */
 export function NewSessionPage() {
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
   const [day, setDay] = useState(() => toDay(new Date()))
@@ -71,8 +78,31 @@ export function NewSessionPage() {
     )
   }
 
+  const missing = [
+    [!file && 'a video', !day && 'the day it was filmed'],
+    [!position && 'where you are on court', !hand && 'your hitting hand'],
+    [focus === 'shots' && types.length === 0 && 'at least one shot'],
+  ].map((items) => items.filter((item) => item !== false))
+
+  const asked = Number(params.get('step') ?? 1)
+  // A step only opens once the ones before it are done, for example not after a reload
+  const firstOpen = missing.findIndex((items) => items.length > 0) + 1 || STEPS.length
+  const step = Math.min(Math.max(Math.trunc(asked) || 1, 1), firstOpen)
+  const isLast = step === STEPS.length
+
+  const heading = useRef<HTMLHeadingElement>(null)
+  const shown = useRef(step)
+  useEffect(() => {
+    if (shown.current !== step) heading.current?.focus({ preventScroll: true })
+    shown.current = step
+  }, [step])
+
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (!isLast) {
+      setParams({ step: String(step + 1) })
+      return
+    }
     remember(HAND_KEY, hand!)
     remember(HEIGHT_KEY, height)
     void upload.start(
@@ -95,22 +125,30 @@ export function NewSessionPage() {
     )
   }
 
-  const missing = [
-    !file && 'a video',
-    !position && 'where you are on court',
-    !hand && 'your hitting hand',
-    focus === 'shots' && types.length === 0 && 'at least one shot',
-  ].filter((item) => item !== false)
-
+  if (asked !== step) return <Navigate to={`?step=${step}`} replace />
   return (
-    <form className="page" onSubmit={submit}>
+    <form className="page new-session" onSubmit={submit}>
       <PageHead title="Add a video">
         A training clip or a full match. Use the original file, not one sent over WhatsApp.
       </PageHead>
-      <div className="new-session">
-        <fieldset className="steps" disabled={busy}>
-          <legend className="hidden">About this video</legend>
-          <Step number={1} title="Your video" done={file !== null}>
+      <ol className="steps">
+        {STEPS.map((name, i) => (
+          <li
+            key={name}
+            className={i + 1 < step ? 'done' : ''}
+            aria-current={i + 1 === step ? 'step' : undefined}
+          >
+            <span className="number">{i + 1 < step ? <Icon name="check" /> : i + 1}</span>
+            <span>{name}</span>
+          </li>
+        ))}
+      </ol>
+      <fieldset className="card step" disabled={busy}>
+        <h2 className="hidden" ref={heading} tabIndex={-1}>
+          {STEPS[step - 1]}
+        </h2>
+        {step === 1 && (
+          <>
             <VideoPicker file={file} onChange={chooseFile} disabled={busy} />
             <Choice
               legend="What is it?"
@@ -125,39 +163,10 @@ export function NewSessionPage() {
                 { value: 'match', title: 'Full match', text: 'Points, with every shot found' },
               ]}
             />
-            <Choice
-              legend="Where was the camera?"
-              value={camera}
-              onChange={setCamera}
-              options={[
-                { value: 'back', title: 'Behind the court', text: 'Best supported' },
-                { value: 'front', title: 'In front', text: 'Comes later' },
-                { value: 'side', title: 'At the side', text: 'Comes later' },
-              ]}
-            />
-            <div className="pair">
-              <label className="field">
-                Name
-                <input
-                  type="text"
-                  value={title}
-                  maxLength={120}
-                  placeholder={defaultTitle}
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              </label>
-              <label className="field">
-                Filmed on
-                <input
-                  type="date"
-                  value={day}
-                  required
-                  onChange={(event) => setDay(event.target.value)}
-                />
-              </label>
-            </div>
-          </Step>
-          <Step number={2} title="You on the court" done={position !== null && hand !== null}>
+          </>
+        )}
+        {step === 2 && (
+          <>
             <PositionPicker value={position} onChange={setPosition} />
             <Choice
               legend="Which hand do you hit with?"
@@ -180,11 +189,12 @@ export function NewSessionPage() {
               />
               <small>Makes distances and good ranges fit your body.</small>
             </label>
-          </Step>
-          <Step number={3} title="What to analyse" done={focus !== 'shots' || types.length > 0}>
+          </>
+        )}
+        {step === 3 && (
+          <>
             <Choice
               legend="What should be analysed?"
-              hideLegend
               value={focus}
               onChange={setFocus}
               options={[
@@ -214,48 +224,61 @@ export function NewSessionPage() {
                 ))}
               </div>
             )}
-          </Step>
-        </fieldset>
-        <FilmingTips />
-        <footer className="card submit">
-          {upload.error && <ErrorNote error={upload.error} />}
-          <UploadProgress upload={upload} />
-          {!busy && (
-            <>
-              <p>
-                {missing.length > 0
-                  ? `Still needed: ${missing.join(', ')}`
-                  : 'Everything is ready to upload.'}
-              </p>
-              <button type="submit" className="button" disabled={missing.length > 0}>
-                Upload video
+          </>
+        )}
+      </fieldset>
+      {step === 1 && (
+        <>
+          <Fold title="How to film for the best result">
+            <FilmingTips />
+          </Fold>
+          <Fold title="Name, date and camera">
+            <div className="pair">
+              <label className="field">
+                Name
+                <input
+                  type="text"
+                  value={title}
+                  maxLength={120}
+                  placeholder={defaultTitle}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                Filmed on
+                <input type="date" value={day} onChange={(event) => setDay(event.target.value)} />
+              </label>
+            </div>
+            <Choice
+              legend="Where was the camera?"
+              value={camera}
+              onChange={setCamera}
+              options={[
+                { value: 'back', title: 'Behind the court', text: 'Best supported' },
+                { value: 'front', title: 'In front', text: 'Comes later' },
+                { value: 'side', title: 'At the side', text: 'Comes later' },
+              ]}
+            />
+          </Fold>
+        </>
+      )}
+      <footer className="submit">
+        {upload.error && <ErrorNote error={upload.error} />}
+        <UploadProgress upload={upload} />
+        {!busy && (
+          <>
+            {step > 1 && (
+              <button type="button" className="button plain" onClick={() => navigate(-1)}>
+                Back
               </button>
-            </>
-          )}
-        </footer>
-      </div>
+            )}
+            <p>{missing[step - 1].length > 0 && `Still needed: ${missing[step - 1].join(', ')}`}</p>
+            <button type="submit" className="button" disabled={missing[step - 1].length > 0}>
+              {isLast ? 'Upload video' : 'Next'}
+            </button>
+          </>
+        )}
+      </footer>
     </form>
-  )
-}
-
-interface StepProps {
-  number: number
-  title: string
-  done: boolean
-  children: ReactNode
-}
-
-function Step({ number, title, done, children }: StepProps) {
-  return (
-    <section className="card step">
-      <h2>
-        <span className={done ? 'number done' : 'number'}>
-          {done ? <Icon name="check" /> : number}
-        </span>
-        {title}
-        {done && <span className="hidden">, done</span>}
-      </h2>
-      {children}
-    </section>
   )
 }

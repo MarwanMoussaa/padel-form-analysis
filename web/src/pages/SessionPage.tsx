@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { CourtPlan } from '../components/CourtPlan'
 import { FixList } from '../components/FixList'
+import { Fold } from '../components/Fold'
 import { Icon } from '../components/Icon'
 import { Meter } from '../components/Meter'
 import { ErrorNote, ErrorPage, Loading, SampleNote } from '../components/Notes'
@@ -22,7 +23,7 @@ import {
   plural,
   POSITION_NAMES,
 } from '../core/format'
-import { clearestExample, countInRange, shareInRange, SHOT_NAMES, shotTypesIn } from '../core/shots'
+import { clearestExample, countInRange, SHOT_NAMES, shotTypesIn } from '../core/shots'
 import type { Fix, SessionDetail, ShotSummary, ShotType } from '../core/types'
 import { useSession, useVideoUrl } from '../queries'
 
@@ -35,11 +36,7 @@ export function SessionPage() {
 
   return (
     <div className="page">
-      <PageHead
-        title={session.title}
-        back={{ to: '/', label: 'All sessions' }}
-        actions={session.shots.length > 0 && <Stats session={session} />}
-      >
+      <PageHead title={session.title} back={{ to: '/sessions', label: 'Your videos' }}>
         {[
           formatDay(session.recorded_on),
           KIND_NAMES[session.kind],
@@ -51,30 +48,6 @@ export function SessionPage() {
       {session.status === 'ready' ? <Report session={session} /> : <Waiting session={session} />}
       <DeleteSession session={session} />
     </div>
-  )
-}
-
-function Stats({ session }: { session: SessionDetail }) {
-  const { shots, fixes } = session
-  const share = shareInRange(shots)
-  const notSure = fixes.filter((fix) => fix.certainty === 'not_sure').length
-  return (
-    <dl className="stats card">
-      <div>
-        <dd>{fixes.length - notSure}</dd>
-        <dt>to fix{notSure > 0 && `, ${notSure} not sure`}</dt>
-      </div>
-      {share !== null && (
-        <div>
-          <dd>{formatShare(share)}</dd>
-          <dt>in the good range</dt>
-        </div>
-      )}
-      <div>
-        <dd>{shots.length}</dd>
-        <dt>shots found</dt>
-      </div>
-    </dl>
   )
 }
 
@@ -131,7 +104,12 @@ function Report({ session }: { session: SessionDetail }) {
       <section className="card">
         <h2>No shots were found in this video</h2>
         <MovementFacts movement={session.movement} />
-        {session.video && <FullVideo session={session} />}
+        {session.video && (
+          <>
+            <h2>Your video</h2>
+            <FullVideo session={session} />
+          </>
+        )}
       </section>
     )
   }
@@ -189,8 +167,10 @@ function Report({ session }: { session: SessionDetail }) {
                 </section>
               )}
               {notSure.length > 0 && (
-                <section className="card">
-                  <h2>Not sure</h2>
+                <Fold
+                  title={`Not sure (${notSure.length})`}
+                  startOpen={sure.length === 0 || (fix !== null && notSure.includes(fix))}
+                >
                   <p className="soft">
                     These may need work, most important first. Either the camera didn't see enough,
                     or the limit behind the tip hasn't been checked on real videos yet.
@@ -202,7 +182,7 @@ function Report({ session }: { session: SessionDetail }) {
                     onSelect={toggleFix}
                     unsure
                   />
-                </section>
+                </Fold>
               )}
             </>
           )}
@@ -223,9 +203,9 @@ function Report({ session }: { session: SessionDetail }) {
         </div>
       </div>
       {session.video && (
-        <section className="card">
+        <Fold title="Watch the full video">
           <FullVideo session={session} />
-        </section>
+        </Fold>
       )}
     </>
   )
@@ -335,12 +315,7 @@ function MovementFacts({ movement }: { movement: SessionDetail['movement'] }) {
 }
 
 function FullVideo({ session }: { session: SessionDetail }) {
-  return (
-    <div className="full-video">
-      <h2>Your video</h2>
-      <video src={useVideoUrl(session)} controls playsInline />
-    </div>
-  )
+  return <video className="full-video" src={useVideoUrl(session)} controls playsInline />
 }
 
 function Waiting({ session }: { session: SessionDetail }) {
@@ -349,7 +324,7 @@ function Waiting({ session }: { session: SessionDetail }) {
     return (
       <>
         <div className="note problem">
-          <p>The video for this session didn't finish uploading. Choose it again to continue.</p>
+          <p>This video didn't finish uploading. Choose it again to continue.</p>
         </div>
         <section className="card">
           <UploadForm session={session} />
@@ -371,6 +346,7 @@ function Waiting({ session }: { session: SessionDetail }) {
       </div>
       {video && (
         <section className="card">
+          <h2>Your video</h2>
           <FullVideo session={session} />
           <dl className="facts">
             <div>
@@ -416,7 +392,7 @@ function DeleteSession({ session }: { session: SessionDetail }) {
   const remove = useMutation({
     mutationFn: () => api.deleteSession(session.id),
     onSuccess: async () => {
-      await navigate('/')
+      await navigate('/sessions')
       client.removeQueries({ queryKey: ['sessions', session.id] })
       await client.invalidateQueries()
     },
@@ -424,7 +400,7 @@ function DeleteSession({ session }: { session: SessionDetail }) {
   return (
     <>
       <button type="button" className="quiet danger" onClick={() => dialog.current!.showModal()}>
-        Delete this session
+        Delete this video
       </button>
       <dialog ref={dialog} aria-labelledby="delete-title">
         <h2 id="delete-title">Delete “{session.title}”?</h2>
@@ -441,7 +417,7 @@ function DeleteSession({ session }: { session: SessionDetail }) {
             onClick={() => remove.mutate()}
             disabled={remove.isPending}
           >
-            Delete session
+            Delete video
           </button>
           <button type="button" className="button plain" onClick={() => dialog.current!.close()}>
             Keep it

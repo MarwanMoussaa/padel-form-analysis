@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from 'react'
+import { useCallback, useState, type DragEvent } from 'react'
 import { formatBytes } from '../core/format'
 import { Icon } from './Icon'
 import type { Upload } from './useUpload'
@@ -13,13 +13,9 @@ interface Props {
 
 export function VideoPicker({ file, onChange, disabled }: Props) {
   const [over, setOver] = useState(false)
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
   function choose(next: File | undefined) {
-    if (!next || disabled) return
-    setUrl(URL.createObjectURL(next))
-    onChange(next)
+    if (next && !disabled) onChange(next)
   }
 
   function drop(event: DragEvent) {
@@ -38,7 +34,7 @@ export function VideoPicker({ file, onChange, disabled }: Props) {
       onDragLeave={() => setOver(false)}
       onDrop={drop}
     >
-      {url && <Preview key={url} url={url} />}
+      {file && <Preview key={`${file.name} ${file.size} ${file.lastModified}`} file={file} />}
       <label className="file">
         <input
           type="file"
@@ -58,10 +54,17 @@ export function VideoPicker({ file, onChange, disabled }: Props) {
   )
 }
 
-function Preview({ url }: { url: string }) {
+function Preview({ file }: { file: File }) {
   const [playable, setPlayable] = useState(true)
+  const load = useCallback(
+    (video: HTMLVideoElement) => {
+      video.src = URL.createObjectURL(file)
+      return () => URL.revokeObjectURL(video.src)
+    },
+    [file],
+  )
   return playable ? (
-    <video src={url} controls muted playsInline onError={() => setPlayable(false)} />
+    <video ref={load} controls muted playsInline onError={() => setPlayable(false)} />
   ) : (
     <p>This browser can't play this video here, but it can still be uploaded.</p>
   )

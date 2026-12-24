@@ -28,6 +28,8 @@ Mona Sans for everything, slightly widened for headings.
 
 ## Layout
 
+- **The app opens on a welcome page.** It says what the app does and offers the ways in, without any results. It has no menu, because the options are the menu.
+- **Pages start short.** What the player came for is open. The rest is one press away: `Fold` for a whole part of a page, and one line per measurement. Only what needs attention starts open.
 - **Navigation** is a side bar on a computer, a slim rail on a tablet, and tabs under the thumb on a phone.
 - **The player stays in view** while you read about the shot: beside the text on a computer, and above it on a phone.
 - **Anything you can press is at least 44 pixels high**, apart from links in text and the smallest labels.

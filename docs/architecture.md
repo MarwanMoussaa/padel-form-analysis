@@ -50,12 +50,15 @@ The rules, their sources and what is still uncertain are in [form-rules.md](form
 
 | Address | Page |
 |---|---|
-| `/` | The most important fix, all sessions, and how each shot is doing |
-| `/new` | Three steps: the video, you on the court, and what to analyse |
-| `/sessions/{id}` | The player and shot timeline, beside every fix in order, the shot list or the court positions |
+| `/` | The welcome page: what the app does, and four ways in |
+| `/new` | Three steps, one at a time: the video, you on the court, and what to analyse |
+| `/sessions` | Your videos, newest first |
+| `/sessions/{id}` | One video's report: the player and shot timeline, beside every fix in order, the shot list or the court positions |
 | `/sessions/{id}/shots/{n}` | One shot: body and ball measurements against their good range |
 | `/compare` | Two shots side by side or on top of each other, and what got better, worse or stayed the same |
-| `/history` | The share in the good range and each measurement over time, per shot type |
+| `/history` | Your progress: the share in the good range and each measurement over time, per shot type |
+
+The code and the API say "session" for a video together with its details and report. The pages always say "video".
 
 Colours, type and layout rules are in [design.md](design.md).
 

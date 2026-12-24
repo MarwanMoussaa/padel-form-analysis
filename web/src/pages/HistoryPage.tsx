@@ -1,15 +1,14 @@
-import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Fold } from '../components/Fold'
 import { Empty, ErrorPage, Loading, SampleNote } from '../components/Notes'
 import { PageHead } from '../components/PageHead'
-import { PickCard } from '../components/PickCard'
 import { TrendChart } from '../components/TrendChart'
 import { TypeChips } from '../components/TypeChips'
 import { shareBySession } from '../core/compare'
 import { formatDay, formatShare, plural } from '../core/format'
 import { formatValue, MEASURES } from '../core/measures'
 import { SHOT_NAMES } from '../core/shots'
-import type { History, ShotType } from '../core/types'
+import type { History, MeasureHistory, ShotType } from '../core/types'
 import { useHistory } from '../queries'
 
 export function HistoryPage() {
@@ -21,8 +20,8 @@ export function HistoryPage() {
   if (!history) return <Loading />
   if (history.shot_types.length === 0) {
     return (
-      <Empty title="Your history starts with your first report">
-        <p>Once a video is analysed, you can follow each measurement from session to session.</p>
+      <Empty title="Your progress starts with your first report">
+        <p>Once a video is analysed, you can follow each shot from video to video.</p>
         <Link className="button" to="/new">
           Add a video
         </Link>
@@ -30,10 +29,12 @@ export function HistoryPage() {
     )
   }
 
+  const judged = history.measures.filter(hasRange)
+  const others = history.measures.filter((measure) => !hasRange(measure))
   return (
     <div className="page">
-      <PageHead title="Your form over time">
-        Each number is the average of all your shots in one session.
+      <PageHead title="Your progress">
+        Each number is the average of all your shots in one video.
       </PageHead>
       <TypeChips
         types={history.shot_types.map((entry) => entry.type)}
@@ -42,20 +43,32 @@ export function HistoryPage() {
       />
       {history.is_sample && <SampleNote />}
       <div className={isPlaceholderData ? 'history refreshing' : 'history'}>
-        <div className="history-top">
-          <Progress history={history} />
-          {history.sessions.length > 1 && (
-            <CompareDates key={history.shot_type} history={history} />
-          )}
-        </div>
-        <section className="trends" aria-label="Measurements over time">
-          {history.measures.map((measure) => (
-            <TrendChart key={measure.key} measure={measure} />
-          ))}
-        </section>
+        <Progress history={history} />
+        <Trends measures={judged.length > 0 ? judged : others} />
+        {judged.length > 0 && others.length > 0 && (
+          <Fold key={history.shot_type} title={`${others.length} more, without a good range`}>
+            <Trends measures={others} />
+          </Fold>
+        )}
         <Numbers history={history} />
       </div>
     </div>
+  )
+}
+
+/** Whether the newest video was compared with a good range. */
+function hasRange({ points }: MeasureHistory): boolean {
+  const { low, high } = points[points.length - 1]
+  return low != null || high != null
+}
+
+function Trends({ measures }: { measures: MeasureHistory[] }) {
+  return (
+    <section className="trends" aria-label="Measurements over time">
+      {measures.map((measure) => (
+        <TrendChart key={measure.key} measure={measure} />
+      ))}
+    </section>
   )
 }
 
@@ -95,11 +108,16 @@ function Progress({ history }: { history: History }) {
           of its measurements were in the good range on {formatDay(last.session.recorded_on)}
           {judged.length > 1
             ? `, compared with ${from}% on ${formatDay(first.session.recorded_on)}.`
-            : '. The trend starts with your next session.'}
+            : '. The trend starts with your next video.'}
         </p>
+        {judged.length > 1 && (
+          <Link className="button light" to={`/compare?type=${history.shot_type}`}>
+            Compare then and now
+          </Link>
+        )}
       </div>
       {judged.length > 1 && (
-        <ol className="bars" aria-label="Share in the good range by session">
+        <ol className="bars" aria-label="Share in the good range by video">
           {judged.slice(-BARS).map(({ session, share }) => (
             <li key={session.id}>
               <Link to={`/sessions/${session.id}`} title={session.title}>
@@ -115,48 +133,10 @@ function Progress({ history }: { history: History }) {
   )
 }
 
-function CompareDates({ history }: { history: History }) {
-  const { sessions } = history
-  const [then, setThen] = useState(sessions[0].id)
-  const [now, setNow] = useState(sessions[sessions.length - 1].id)
-  const pick = (label: 'Then' | 'Now', id: string, onChange: (id: string) => void) => {
-    const session = sessions.find((candidate) => candidate.id === id)!
-    return (
-      <div>
-        <span className={`key ${label.toLowerCase()}`}>{label}</span>
-        <PickCard
-          label={`${label}: session`}
-          title={formatDay(session.recorded_on)}
-          text={session.title}
-          value={id}
-          onChange={onChange}
-        >
-          {sessions.map(({ id, recorded_on, title }) => (
-            <option key={id} value={id}>
-              {formatDay(recorded_on)}, {title}
-            </option>
-          ))}
-        </PickCard>
-      </div>
-    )
-  }
-  return (
-    <section className="card compare-dates">
-      <h2>See the difference</h2>
-      {pick('Then', then, setThen)}
-      {pick('Now', now, setNow)}
-      <Link className="button" to={`/compare?type=${history.shot_type}&a=${then}&b=${now}`}>
-        Compare side by side
-      </Link>
-    </section>
-  )
-}
-
 function Numbers({ history }: { history: History }) {
   const { sessions, measures } = history
   return (
-    <details className="card">
-      <summary>See the numbers as a table</summary>
+    <Fold title="See the numbers as a table">
       <div className="scroll">
         <table>
           <thead>
@@ -183,6 +163,6 @@ function Numbers({ history }: { history: History }) {
           </tbody>
         </table>
       </div>
-    </details>
+    </Fold>
   )
 }

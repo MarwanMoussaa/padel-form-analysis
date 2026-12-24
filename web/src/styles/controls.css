@@ -315,6 +315,38 @@ small {
   background: var(--now);
 }
 
+/* Things that open. The arrow turns, and the browser's own marker is hidden */
+summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary > .icon:last-child {
+  color: var(--ink-soft);
+}
+details[open] > summary > .icon:last-child {
+  transform: rotate(180deg);
+}
+.fold {
+  display: block;
+  padding-block: 6px;
+}
+.fold > summary {
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 620;
+}
+.fold > summary ~ * {
+  margin-bottom: 14px;
+}
+.fold > summary:hover {
+  color: var(--link);
+}
+
 /* Messages */
 .note {
   display: flex;
@@ -335,19 +367,13 @@ small {
   color: var(--ink);
 }
 .sample-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 16px;
+  margin-block: -8px;
   color: var(--ink-soft);
   font-size: 0.875rem;
 }
-.sample-note p {
-  flex: 1 1 200px;
-}
-.sample-note strong {
-  color: var(--ink);
+.sample-note summary {
+  gap: 4px;
+  color: inherit;
 }
 .sample-note .quiet {
   min-height: 32px;
