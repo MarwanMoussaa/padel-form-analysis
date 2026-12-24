@@ -27,9 +27,19 @@
   max-width: none;
   object-fit: fill;
 }
-/* Keeps the lines readable over any picture */
+/* Over a real player the lines stay thin, so that they show the body and don't cover it */
 .stage video + svg .body {
-  filter: drop-shadow(0 0 2px var(--court-950));
+  --thick: 2.5px;
+  filter: drop-shadow(0 0 1.5px var(--court-950));
+}
+.stage video + svg .body.then:has(+ .body) {
+  --thick: 8px;
+}
+.stage video + svg .head {
+  display: none;
+}
+.stage video + svg .ball {
+  stroke-width: 10px;
 }
 .stage .note {
   margin: 16px;
@@ -63,6 +73,12 @@
 }
 .over-stage.zoom {
   right: 12px;
+}
+.over-stage.video-state {
+  top: auto;
+  bottom: 12px;
+  left: 12px;
+  margin: 0;
 }
 .over-stage.zoom::after {
   content: '';

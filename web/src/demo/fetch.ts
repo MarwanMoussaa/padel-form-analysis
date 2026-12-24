@@ -19,3 +19,13 @@ export async function demoFetch(path: string, init?: RequestInit): Promise<Respo
     ? Response.json({ detail: 'This is not part of the preview.' }, { status: 404 })
     : Response.json(body)
 }
+
+/**
+ * Samples with real players have their video beside the preview's page. It is downloaded whole,
+ * because jumping around in a video needs range requests, which the page's host may not answer.
+ */
+export async function demoVideo(id: string): Promise<string> {
+  const response = await fetch(`videos/${id}.mp4`)
+  if (!response.ok) throw new Error(`The video could not be loaded (${response.status}).`)
+  return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'video/mp4' }))
+}

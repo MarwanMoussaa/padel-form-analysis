@@ -41,7 +41,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Session
-         * @description Delete the session, its results and the app's copy of the video.
+         * @description Delete the session, its results and the app's copy of the video. Sample videos stay, so the
+         *     samples can be loaded again.
          */
         delete: operations["delete_session"];
         options?: never;

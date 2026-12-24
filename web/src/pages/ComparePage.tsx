@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api } from '../api'
 import { Icon } from '../components/Icon'
 import { Empty, ErrorNote, ErrorPage, Loading, SampleNote } from '../components/Notes'
 import { PageHead } from '../components/PageHead'
@@ -17,7 +16,7 @@ import { formatRange, formatValue, MEASURES } from '../core/measures'
 import { alignTo, playerCrop, trackRange } from '../core/pose'
 import { bestShot, SHOT_NAMES } from '../core/shots'
 import type { History, Measurement, SessionDetail, Shot, ShotType } from '../core/types'
-import { useHistory, useSession, useShot } from '../queries'
+import { useHistory, useSession, useShot, useVideoUrl } from '../queries'
 
 export function ComparePage() {
   const [params, setParams] = useSearchParams()
@@ -230,6 +229,8 @@ function Players({ then, now, pickers }: { then: Chosen; now: Chosen; pickers: R
     [now, then],
   )
 
+  const nowUrl = useVideoUrl(now.session)
+
   const moment = <output className="over-stage moment">{describeMoment(playback.t)}</output>
   return (
     <div className="report compare">
@@ -247,6 +248,11 @@ function Players({ then, now, pickers }: { then: Chosen; now: Chosen; pickers: R
               frameAspect={aspectOf(now)}
               aspect={OVER_ASPECT}
               crop={playerCrop(now.shot.track, aspectOf(now), OVER_ASPECT)}
+              video={
+                now.session.video
+                  ? { url: nowUrl, contactTime: now.shot.contact_time_s }
+                  : undefined
+              }
               label="Both shots drawn on top of each other"
             >
               {moment}
@@ -277,6 +283,7 @@ interface OneSideProps {
 
 function OneSide({ chosen, tone, playback }: OneSideProps) {
   const { session, shot } = chosen
+  const url = useVideoUrl(session)
   return (
     <Stage
       figures={[{ track: shot.track, tone }]}
@@ -286,11 +293,7 @@ function OneSide({ chosen, tone, playback }: OneSideProps) {
       aspect={BESIDE_ASPECT}
       crop={playerCrop(shot.track, aspectOf(chosen), BESIDE_ASPECT)}
       court={session.court}
-      video={
-        session.video
-          ? { url: api.videoUrl(session.id), contactTime: shot.contact_time_s }
-          : undefined
-      }
+      video={session.video ? { url, contactTime: shot.contact_time_s } : undefined}
       label={`${SHOT_NAMES[shot.type]} on ${formatDay(session.recorded_on)}`}
     />
   )

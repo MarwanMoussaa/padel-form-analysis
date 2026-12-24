@@ -16,6 +16,7 @@ Rules:
 
 - `web/src/styles/theme.css` is the only file that names colours. Its first half holds the steps of each colour, and its second half gives them roles such as `--ink` or `--fix`. Other files use the roles.
 - `theme.test.ts` fails when another file names a colour, or when text or marks get too faint in the light or dark theme.
+- Over a video the lines are thin and the head is left open, so that they show the player's body and don't cover it.
 - Colour never stands alone. Good and bad come with an icon or words, and "then" is hollow or a wide ghost where "now" is solid.
 - A new meaning reuses one of these five or goes without colour.
 

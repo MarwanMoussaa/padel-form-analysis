@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { api } from './api'
+import { api, loadVideo } from './api'
 import type { SessionDetail, ShotType } from './core/types'
 
 const isWaiting = (session?: SessionDetail) =>
@@ -30,3 +30,13 @@ export const useHistory = (shotType?: ShotType) =>
     queryFn: () => api.history(shotType),
     placeholderData: keepPreviousData,
   })
+
+/** Where a session's video can be played from, once that is known. */
+export const useVideoUrl = (session: SessionDetail) =>
+  useQuery({
+    queryKey: ['video', session.id],
+    queryFn: () => loadVideo(session.id),
+    enabled: session.video !== null,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  }).data

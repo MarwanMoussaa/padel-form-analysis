@@ -12,8 +12,9 @@ from app.main import app
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """The app with its own empty data folder and database."""
+    """The app with its own empty data folder and database, and no sample videos."""
     monkeypatch.setenv("PADEL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("PADEL_SAMPLE_DIR", str(tmp_path / "samples"))
     monkeypatch.delenv("PADEL_DATABASE_URL", raising=False)
     get_settings.cache_clear()
     get_engine.cache_clear()

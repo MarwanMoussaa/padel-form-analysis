@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api, IS_PREVIEW } from '../api'
+import { useSessions } from '../queries'
 
 /** Grey blocks in the shape of a page, so nothing jumps when the real one arrives. */
 export function Loading() {
@@ -36,9 +37,11 @@ export function ErrorPage(props: { error: Error; retry?: () => void }) {
   )
 }
 
-/** Says clearly that the numbers are not from a real video. */
+/** Says clearly where the samples come from, and that they are not the player's own. */
 export function SampleNote() {
   const client = useQueryClient()
+  const { data: sessions } = useSessions()
+  const filmed = sessions?.some((session) => session.is_sample && session.video)
   const clear = useMutation({
     mutationFn: api.clearSamples,
     onSuccess: () => client.invalidateQueries(),
@@ -46,7 +49,18 @@ export function SampleNote() {
   return (
     <div className="sample-note">
       <p>
-        <strong>Sample data.</strong> Made up to show how the app works, not coaching advice.
+        <strong>Sample data.</strong>{' '}
+        {filmed ? (
+          <>
+            Real shots from a 2022 professional final, tracked by{' '}
+            <a href="https://doi.org/10.5281/zenodo.14653706" target="_blank" rel="noreferrer">
+              PadelTracker100
+            </a>
+            . The dates are made up, and the tips are only examples.
+          </>
+        ) : (
+          'Made up to show how the app works, not coaching advice.'
+        )}
       </p>
       {!IS_PREVIEW && (
         <button
