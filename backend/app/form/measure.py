@@ -33,6 +33,8 @@ FAST_FPS = 49  # below this, the swing moves too far between two frames
 STILL = 1.0  # metres per second. A foot slower than this counts as planted
 MOVING_BACK = -0.8  # metres per second
 WRONG_SIDE = -0.25  # metres. Past this, the shot type or the moment of contact must be wrong
+REACH = 0.7  # metres from wrist to ball. Past this, the hand, the ball or the moment is in doubt
+OUT_OF_REACH = 1.2  # metres. Past this, the mark can't be the ball that was hit
 STEEP = 0.45  # metres down per metre ahead. From higher up, depth and height get mixed up
 ASIDE = math.radians(20)  # with the camera further to the side, no turn can look like a good one
 SIDEWAYS_ERROR, HEIGHT_ERROR = 0.15, 0.1  # metres that a ball in front of the body may cause
@@ -208,7 +210,13 @@ def measure_shot(
             found[key] = Reading(float(value), bool(clear) and body.fits)
 
     # The ball. It is measured level with the body, but may be hit in front of it
-    ball, ball_seen = shot.ball[now], shot.ball_seen[now]
+    ball = shot.ball[now]
+    reach = np.linalg.norm(ball - shot.joints[now, wrist])
+    if reach > OUT_OF_REACH:
+        ball, bounce = np.full(2, np.nan), None
+    ball_seen = shot.ball_seen[now] and reach < REACH
+    # In a backhand the body can hide the ball. A wrong mark on the head or belt is within reach
+    in_view = ball_seen and type_ not in BACKHANDS
     ahead = 0.3 if type_ in OVERHEADS else 0.5
     side_known = ahead * abs(math.tan(shot.sideways[now])) < SIDEWAYS_ERROR
     drop = (movie.camera.position[UP] - ball[1]) / (shot.y[now] - movie.camera.position[ALONG])
@@ -217,10 +225,10 @@ def measure_shot(
     racket_side = (1 if racket else -1) * (-1 if type_ in BACKHANDS else 1)
     beside = (ball[0] - hips[0]) * racket_side
     if beside > WRONG_SIDE:
-        add(K.BALL_DISTANCE, beside, ball_seen and side_known and shot.sees(*HIPS))
+        add(K.BALL_DISTANCE, beside, in_view and side_known and shot.sees(*HIPS))
     above_shoulder = (ball[1] - up[now, shoulder]) * 100
-    add(K.CONTACT_HEIGHT, above_shoulder, ball_seen and height_known and shot.sees(shoulder))
-    add(K.BALL_HEIGHT, ball[1], ball_seen and height_known)
+    add(K.CONTACT_HEIGHT, above_shoulder, in_view and height_known and shot.sees(shoulder))
+    add(K.BALL_HEIGHT, ball[1], in_view and height_known)
     if bounce is not None:
         # In flight its depth is a guess from here. Where it lands is not
         start = movie.camera.on_plane(movie.ball[contact], ALONG, shot.y[now])

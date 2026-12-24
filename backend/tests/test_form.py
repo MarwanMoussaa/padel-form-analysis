@@ -204,6 +204,41 @@ def test_what_was_not_seen_is_unsure_or_left_out():
     assert K.SHOULDER_TURN in without_ball
 
 
+BALL_AT_CONTACT = {K.BALL_DISTANCE, K.BALL_HEIGHT, K.CONTACT_HEIGHT}
+
+
+@pytest.mark.parametrize("place", CAMERAS)
+def test_a_ball_hidden_in_a_backhand_is_not_clear(place):
+    """The tracker may then mark the head or the belt, and looks just as certain."""
+    shot, tracks = filmed(BH, place=place)
+    bounce = CONTACT + round(shot.lands_after * FPS)
+    pose = tracks.players[0].keypoints[CONTACT]
+    for mark in (tracks.ball[CONTACT, :2].copy(), pose[:5, :2].mean(0), pose[11:13, :2].mean(0)):
+        tracks.ball[CONTACT, :2] = mark
+        found = measure(tracks, BH, bounce=bounce)
+        assert not any(found[key].clear for key in BALL_AT_CONTACT & found.keys())
+        # Over the whole flight, half a metre at the start hardly matters
+        assert found[K.BALL_DIRECTION].clear
+        assert found[K.BALL_DIRECTION].value == pytest.approx(shot.direction, abs=4)
+
+
+def test_a_ball_out_of_reach_is_unsure_or_left_out():
+    shot, tracks = filmed(BANDEJA)
+    bounce = CONTACT + round(shot.lands_after * FPS)
+    ball = tracks.ball[CONTACT].copy()
+    assert all(measure(tracks, BANDEJA)[key].clear for key in BALL_AT_CONTACT)
+    metre = 1 / 2 * np.ptp(tracks.players[0].keypoints[CONTACT, :17, 1])  # about, in the picture
+
+    tracks.ball[CONTACT, 1] = ball[1] - 0.6 * metre
+    doubtful = measure(tracks, BANDEJA, bounce=bounce)
+    assert not any(doubtful[key].clear for key in BALL_AT_CONTACT | {K.BALL_DIRECTION})
+
+    tracks.ball[CONTACT, 1] = ball[1] - 2 * metre
+    far = measure(tracks, BANDEJA, bounce=bounce)
+    assert not (BALL_AT_CONTACT | {K.BALL_DIRECTION}) & far.keys()
+    assert K.SHOULDER_TURN in far
+
+
 def test_a_shot_at_the_start_of_the_video_is_not_clear():
     _, tracks = filmed(BANDEJA)
     tracks.players[0].keypoints[: CONTACT - FPS // 3] = np.nan

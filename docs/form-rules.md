@@ -64,6 +64,8 @@ These errors leave out what a real tracker gets wrong, so they are the best case
 
 - **Height and depth get mixed up when the camera looks down steeply.** Close to the glass and high up is the worst place. Further back is better.
 - **Ball height and contact height of a forehand or backhand are usually "not sure".** The ball is hit in front of the body, which makes it look up to 30 cm higher.
+- **In a backhand, everything about the ball except its direction is "not sure".** The made-up ball above was never hidden, but on real video the body can hide it. In a first look at 8 real hits, the tracker did that in both backhands and marked a head and a belt instead, without a warning. Those are as close to the racket hand as a real ball, so distance can't tell them apart.
+- **A ball mark more than 0.7 m from the racket hand is "not sure", and past 1.2 m it is left out.** In the professional shots the ball was at most 0.67 m away in backhands and bandejas. In forehands one in ten was further, up to 1.13 m.
 - **A turn towards the camera's side is "not sure"** when the player is far to one side. The shoulders first look wider, so a small turn can't be told from none.
 - **The elbow angle is always "not sure".** An elbow that bends towards the camera looks straight.
 
