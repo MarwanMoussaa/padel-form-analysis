@@ -35,6 +35,8 @@ Measured on 2026-12-24.
 - Wrists and elbows are clearly better when the model is over 90% sure, and no better at 80% than at 40%.
 - RTMPose, which can't be released, did about as well on the same video.
 
+**Left and right.** After the repair, the sides are still wrong in 1% of frames at the hips and legs and 4 to 6% at the arms. This is worse where it matters: at 2 of the 8 hits checked in the phone video, both with the player side-on, the arms were swapped at contact. Making the shoulders agree with the hips did not help.
+
 **Feet.** From a low camera behind the court, planted feet are recognised in 91% of frames, but 73% of the foot movement that is missed goes towards or away from the camera. Steadying the ankles helped little, so foot timing needs a side view.
 
 **Ball.** Measured with weights that have only seen badminton. Training on padel has started, but is not finished.
