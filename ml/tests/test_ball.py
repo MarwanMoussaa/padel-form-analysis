@@ -3,7 +3,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from tracker.ball import fill_gaps, heat_maps, spots  # noqa: E402
+from tracker.ball import heat_maps, spots  # noqa: E402
 
 
 class SeesRed(torch.nn.Module):
@@ -41,25 +41,3 @@ def test_lists_the_brightest_blob_first():
     np.testing.assert_allclose(found[:2], [(15.5, 11.5, 0.9), (3.5, 3.5, 0.6)])
     assert np.isnan(found[2:]).all()
     assert np.isnan(spots(np.full((20, 20), 0.01))).all()
-
-
-def falling(frames=20):
-    times = np.arange(frames) / 60
-    return np.c_[0.2 + times, 0.3 + 2 * times**2, np.ones(frames)], times
-
-
-def test_fills_a_short_gap_along_the_curve():
-    true, times = falling()
-    ball = true.copy()
-    ball[8:12] = np.nan
-    filled = fill_gaps(ball, times)
-    assert np.flatnonzero(filled).tolist() == [8, 9, 10, 11]
-    np.testing.assert_allclose(ball[8:12, :2], true[8:12, :2], atol=0.002)
-    assert (ball[8:12, 2] == 0).all()
-
-
-def test_leaves_a_long_gap_and_the_ends_empty():
-    ball, times = falling(60)
-    ball[:3], ball[20:40], ball[57:] = np.nan, np.nan, np.nan
-    assert not fill_gaps(ball, times).any()
-    assert np.isnan(ball[25, 0])

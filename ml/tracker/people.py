@@ -10,7 +10,6 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-BATCH = 4  # pictures at a time
 COCO_PERSON = 1
 MARGIN = 1.25  # how much wider and taller than the player the cut-out is
 
@@ -26,6 +25,10 @@ class BodyModel(Protocol):
 def _fast(model):
     """The half-precision version of a model. Compiling it as well would save another tenth of the
     time, but takes 1.5 GB more memory to start."""
+    import torch
+
+    # This library is for convolutions, which these models hardly use, and takes 0.2 GB
+    torch.backends.cudnn.enabled = False
     return model.inference(compile=False, dtype="float16")
 
 

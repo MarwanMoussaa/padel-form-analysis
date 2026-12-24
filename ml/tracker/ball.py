@@ -17,7 +17,6 @@ from torch import nn
 WINDOW = 8
 SIZE = (512, 288)  # width and height the network was first trained at
 FAINT = 0.05  # where a blob ends. tracker.path decides which blobs are the ball
-LONGEST_GAP = 0.2  # seconds: longer than this, the ball may have bounced or been hit unseen
 
 
 def _convs(channels_in: int, channels: int, count: int) -> nn.Module:
@@ -149,23 +148,3 @@ def heat_maps(
             yield from run()
     # The last window reaches past the end of the video
     yield from islice(run(), count - given)
-
-
-def fill_gaps(ball: np.ndarray, times: np.ndarray) -> np.ndarray:
-    """Fill short gaps in place along a smooth path. Returns which frames were filled."""
-    filled = np.zeros(len(ball), bool)
-    seen = np.flatnonzero(np.isfinite(ball[:, 0]))
-    for a, b in zip(seen[:-1], seen[1:], strict=True):
-        if b - a == 1 or times[b] - times[a] > LONGEST_GAP:
-            continue
-        # A curve through two points on each side follows gravity better than a straight line
-        near = [i for i in (a - 1, a, b, b + 1) if 0 <= i < len(ball) and np.isfinite(ball[i, 0])]
-        inside = np.arange(a + 1, b)
-        fit = np.polyfit(times[near] - times[a], ball[near, :2], min(2, len(near) - 1))
-        path = np.stack([np.polyval(fit[:, c], times[inside] - times[a]) for c in (0, 1)], 1)
-        low, high = ball[[a, b], :2].min(0), ball[[a, b], :2].max(0)
-        room = (high - low).max() * 0.5
-        ball[inside, :2] = np.clip(path, low - room, high + room)
-        ball[inside, 2] = 0
-        filled[inside] = True
-    return filled

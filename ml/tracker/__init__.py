@@ -9,6 +9,8 @@ os.environ.setdefault("RF_HOME", str(_ROOT / "models" / "rfdetr"))
 os.environ.setdefault("CUDA_CACHE_PATH", str(_ROOT / ".tools" / "cache" / "cuda"))
 # numpy sets half a gigabyte aside, one part per thread, and Windows counts that against the GPU
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
+# Each thread that decodes video holds full pictures
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "threads;2")
 
 
 def room_for_models() -> None:

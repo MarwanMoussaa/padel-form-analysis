@@ -1,6 +1,6 @@
 import numpy as np
 
-from tracker.path import drop_bodies, follow_ball
+from tracker.path import drop_bodies, fill_gaps, follow_ball
 
 FRAMES, ASPECT = 60, 16 / 9
 TIMES = np.arange(FRAMES) / 60
@@ -79,3 +79,25 @@ def test_keeps_every_spot_when_no_player_is_seen():
     seen = spots(flight(), np.full(FRAMES, 0.4))
     nobody = np.full((2, FRAMES, 23, 3), np.nan)
     np.testing.assert_array_equal(drop_bodies(seen, nobody, ASPECT), seen)
+
+
+def falling(frames=20):
+    times = np.arange(frames) / 60
+    return np.c_[0.2 + times, 0.3 + 2 * times**2, np.ones(frames)], times
+
+
+def test_fills_a_short_gap_along_the_curve():
+    true, times = falling()
+    ball = true.copy()
+    ball[8:12] = np.nan
+    filled = fill_gaps(ball, times)
+    assert np.flatnonzero(filled).tolist() == [8, 9, 10, 11]
+    np.testing.assert_allclose(ball[8:12, :2], true[8:12, :2], atol=0.002)
+    assert (ball[8:12, 2] == 0).all()
+
+
+def test_leaves_a_long_gap_and_the_ends_empty():
+    ball, times = falling(60)
+    ball[:3], ball[20:40], ball[57:] = np.nan, np.nan, np.nan
+    assert not fill_gaps(ball, times).any()
+    assert np.isnan(ball[25, 0])
