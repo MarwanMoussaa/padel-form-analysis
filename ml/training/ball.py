@@ -1,6 +1,7 @@
 """Trains the ball finder on PadelTracker100.
 
     python -m training.ball frames --match womens   shrink a match video once
+    python -m training.ball spots           find balls that the labels miss
     python -m training.ball train NAME      train, starting from the badminton weights
     python -m training.ball train NAME --blank   train from nothing
     python -m training.ball check WEIGHTS   measure on the match it never saw
@@ -40,6 +41,7 @@ ROOT = Path(__file__).parents[2]
 DATA = ROOT / "data" / "padeltracker100"
 MATCHES = {"womens": "2022_BCN_FinalF_1", "mens": "2022_BCN_FinalM_1"}
 BALL_RADIUS = 2.5  # pixels of the small picture
+SURE = 0.5  # how bright a spot must be to count as a ball that the labels missed
 CLOSE = 10.0  # pixels of the full 1080p picture that still count as found
 
 
@@ -85,12 +87,32 @@ def court_of(small: np.ndarray) -> np.ndarray:
     return empty_court(small[i] for i in np.linspace(0, len(small) - 1, 200).astype(int))
 
 
+def find_unlabelled(match: str, weights: Path) -> None:
+    """The labels miss balls that can be seen. Learning from them as they are would teach the
+    network to overlook those, so this keeps what the starting weights are sure of."""
+    small, found = small_frames(match), []
+    heat = heat_maps(
+        load_ball_model(weights), (small[i] for i in range(len(small))), court_of(small)
+    )
+    for t, one in enumerate(heat):
+        found.append(spots(one, 1)[0])
+        if t % 100 == 0:
+            room_for_models()
+    np.save(DATA / f"{match}_spots.npy", np.array(found, np.float32))
+    unlabelled = np.isnan(ball_labels(match)[:, 0])
+    extra = unlabelled & (np.array(found)[:, 2] >= SURE)
+    print(f"{match}: {unlabelled.sum()} frames without a label, a sure ball in {extra.sum()}")
+
+
 class Windows(torch.utils.data.Dataset):
     """Eight frames in a row, changed at random so the network does not learn this one court."""
 
     def __init__(self, match: str, count: int, seed: int = 0) -> None:
         self.match, self.count, self.seed = match, count, seed
         self.labels = ball_labels(match) * np.array(SIZE) / (1920, 1080)
+        found = np.load(DATA / f"{match}_spots.npy")
+        extra = np.isnan(self.labels[:, 0]) & (found[:, 2] >= SURE)
+        self.labels[extra] = found[extra, :2] * np.array(SIZE)
         self.court = court_of(small_frames(match))
         self.small: np.ndarray | None = None
         self.epoch = 0
@@ -250,15 +272,16 @@ def check(weights: Path, match: str, first: int, count: int) -> dict[str, float]
 
 
 def main() -> None:
+    badminton = ROOT / "models" / "tracknetv3" / "badminton.pt"
     parser = argparse.ArgumentParser(description=__doc__)
     todo = parser.add_subparsers(dest="what", required=True)
     frames = todo.add_parser("frames")
     frames.add_argument("--match", choices=MATCHES, required=True)
     frames.add_argument("--most", type=int, help="stop after this many frames")
+    todo.add_parser("spots")
     learn = todo.add_parser("train")
     learn.add_argument("name")
     learn.add_argument("--blank", action="store_true")
-    badminton = ROOT / "models" / "tracknetv3" / "badminton.pt"
     learn.add_argument("--start", type=Path, default=badminton)
     learn.add_argument("--steps", type=int, default=6000)
     learn.add_argument("--batch", type=int, default=4)
@@ -271,6 +294,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.what == "frames":
         shrink_match(args.match, args.most)
+    elif args.what == "spots":
+        find_unlabelled("womens", badminton)
     elif args.what == "train":
         train(args.name, args.start, args.blank, args.steps, args.batch, args.rate)
     else:
