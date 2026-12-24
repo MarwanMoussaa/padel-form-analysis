@@ -38,6 +38,7 @@ ROOT = Path(__file__).parents[2]
 DATA = ROOT / "data" / "padeltracker100"
 MATCHES = {"womens": "2022_BCN_FinalF_1", "mens": "2022_BCN_FinalM_1"}
 BALL_RADIUS = 2.5  # pixels of the small picture
+SPARE_DISK = 2e9  # bytes. Windows grows its page file on the system drive when memory runs out
 CLOSE = 10.0  # pixels of the full 1080p picture that still count as found
 
 
@@ -206,6 +207,9 @@ def train(name: str, start: Path, blank: bool, steps: int, batch: int, rate: flo
         scaler.update()
         schedule.step()
         total += loss.item()
+        if step % 10 == 0 and shutil.disk_usage(Path.home().anchor).free < SPARE_DISK:
+            torch.save({"model": model.state_dict(), "step": step}, out)
+            raise SystemExit(f"stopped at step {step}: the system drive is almost full")
         if step % 200 == 0:
             speed = step / (time.time() - begin)
             left = (steps - step) / speed / 60
