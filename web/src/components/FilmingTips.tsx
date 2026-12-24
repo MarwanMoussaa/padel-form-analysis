@@ -1,8 +1,7 @@
 /** Where to put the phone, drawn on the court from above, and how to set it. */
 export function FilmingTips() {
   return (
-    <aside className="card tips">
-      <h2>For the best result</h2>
+    <div className="tips">
       <svg
         className="tips-court"
         viewBox="0 0 260 150"
@@ -23,6 +22,6 @@ export function FilmingTips() {
         <li>Keep the phone still, on a tripod or fixed to the fence.</li>
         <li>Ask the other players before you film them.</li>
       </ul>
-    </aside>
+    </div>
   )
 }

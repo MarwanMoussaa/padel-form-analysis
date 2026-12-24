@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link, useParams } from 'react-router'
 import { TryThis } from '../components/FixList'
 import { Icon } from '../components/Icon'
@@ -91,8 +92,11 @@ function ShotReport({ session, index }: { session: SessionDetail; index: number 
               ))}
             </ol>
           </section>
-          <MeasureList title="Body" items={inGroup('body')} />
-          <MeasureList title="Ball" items={inGroup('ball')} />
+          {/* The key closes the lines that were opened for another shot */}
+          <Fragment key={shot.number}>
+            <MeasureList title="Body" items={inGroup('body')} />
+            <MeasureList title="Ball" items={inGroup('ball')} />
+          </Fragment>
           {shot.measurements.some((m) => m.low != null || m.high != null) && <RangeSource />}
         </div>
       </div>

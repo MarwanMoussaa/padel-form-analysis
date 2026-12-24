@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api'
 import { routes } from '../App'
 import type { SessionDetail } from '../core/types'
-import { fix, session, shot } from '../testing/data'
+import { elbow, fix, session, shot } from '../testing/data'
 
 function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -41,27 +41,49 @@ const video = {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('sessions', () => {
-  it('welcomes a new player and can load samples', async () => {
-    const list = vi.spyOn(api, 'sessions').mockResolvedValue([])
-    const load = vi.spyOn(api, 'loadSamples').mockResolvedValue()
-    const { user } = open('/')
-    await user.click(await screen.findByRole('button', { name: /sample data/ }))
-    expect(load).toHaveBeenCalledOnce()
-    expect(list.mock.calls.length).toBeGreaterThan(1)
+describe('the welcome page', () => {
+  it('offers the ways into the app and shows no results', async () => {
+    serve(session({ shots: [shot(1, 100)], fixes: [fix('Turn more', [1])] }))
+    open('/')
+    const options = await screen.findByRole('navigation', { name: 'What would you like to do?' })
+    expect(
+      within(options)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/new', '/sessions', '/history', '/compare'])
+    await waitFor(() => expect(api.sessions).toHaveBeenCalled())
+    expect(api.session).not.toHaveBeenCalled()
+    expect(screen.queryByText('Tuesday drills')).not.toBeInTheDocument()
+    // The options are the menu here
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sample data/ })).not.toBeInTheDocument()
   })
 
-  it('leads with a real report, even when a sample is newer', async () => {
-    const real = session({ id: 'real', title: 'Mine', shots: [shot(1, 100)] })
+  it('can load samples for a new player, and then opens the list', async () => {
+    const list = vi.spyOn(api, 'sessions').mockResolvedValue([])
+    const load = vi.spyOn(api, 'loadSamples').mockImplementation(async () => {
+      list.mockResolvedValue([session({ title: 'Sample match', is_sample: true })])
+    })
+    const { user, router } = open('/')
+    await user.click(await screen.findByRole('button', { name: /sample data/ }))
+    expect(load).toHaveBeenCalledOnce()
+    expect(await screen.findByRole('link', { name: /Sample match/ })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/sessions')
+  })
+})
+
+describe('your videos', () => {
+  it('lists every video with what to expect from it', async () => {
     vi.spyOn(api, 'sessions').mockResolvedValue([
-      session({ id: 'sample', is_sample: true, recorded_on: '2027-01-01' }),
-      real,
+      session({ id: 'a', title: 'Mine', shots: [shot(1, 100)], fixes: [fix('Turn more', [1])] }),
+      session({ id: 'b', title: 'New one', status: 'queued' }),
     ])
-    const detail = vi.spyOn(api, 'session').mockResolvedValue(real)
-    vi.spyOn(api, 'shot').mockResolvedValue(shot(1, 100))
-    open('/')
-    await screen.findByText(/^Mine, /)
-    expect(detail).toHaveBeenCalledWith('real')
+    open('/sessions')
+    expect(await screen.findByRole('link', { name: /Mine.*1 shot.*1 fix/ })).toHaveAttribute(
+      'href',
+      '/sessions/a',
+    )
+    expect(screen.getByRole('link', { name: /New one.*Waiting/ })).toBeInTheDocument()
   })
 })
 
@@ -86,7 +108,8 @@ describe('a report', () => {
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['FirstBandeja, 2 of 2 shots', 'SecondSmash, 1 of 1 shot'])
-    expect(within(unsure).getByRole('button')).toHaveTextContent('Maybe')
+    expect(unsure.closest('details')).not.toHaveAttribute('open')
+    expect(unsure).toHaveTextContent('Maybe')
     expect(screen.getByText('Why: First')).toBeInTheDocument()
 
     await user.click(within(sure).getByRole('button', { name: /Second/ }))
@@ -123,13 +146,20 @@ describe('a report', () => {
     const report = session({ shots: [shot(1, 100), shot(2, 110)], fixes: [unsure] })
     serve(report)
     open('/sessions/s1')
-    expect(await screen.findByRole('heading', { name: 'Not sure' })).toBeInTheDocument()
+    expect((await screen.findByText('Not sure (1)')).closest('details')).toHaveAttribute('open')
     expect(screen.getByText('How: Turn more')).toBeInTheDocument()
     expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument()
+  })
 
-    open('/')
-    expect(await screen.findByRole('heading', { name: 'Turn more' })).toBeInTheDocument()
-    expect(screen.getByText('Not sure yet, but seen in 2 of 2 bandejas.')).toBeInTheDocument()
+  it('opens only the measurements that are out of range', async () => {
+    const low = shot(1, 100)
+    low.measurements.push({ ...elbow(80), key: 'shoulder_turn', low: 60, high: null })
+    serve(session({ shots: [low] }))
+    open('/sessions/s1/shots/1')
+    const line = (name: string) => screen.getByText(name).closest('details')
+    await screen.findByRole('heading', { name: 'Body' })
+    expect(line('Elbow angle')).toHaveAttribute('open')
+    expect(line('Shoulder turn')).not.toHaveAttribute('open')
   })
 
   it('still shows movement when no shots were found', async () => {
@@ -185,11 +215,11 @@ describe('a report', () => {
     serve(session({ shots: [shot(1, 100)] }))
     const remove = vi.spyOn(api, 'deleteSession').mockResolvedValue()
     const { user, router } = open('/sessions/s1')
-    await user.click(await screen.findByRole('button', { name: 'Delete this session' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete this video' }))
     expect(remove).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Delete session' }))
+    await user.click(screen.getByRole('button', { name: 'Delete video' }))
     expect(remove).toHaveBeenCalledWith('s1')
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sessions'))
   })
 })
 
@@ -201,23 +231,29 @@ describe('adding a video', () => {
 
   async function fill(user: ReturnType<typeof userEvent.setup>) {
     await user.upload(screen.getByLabelText(/Choose a video/), clip)
-    await user.click(screen.getByRole('radio', { name: 'Near right' }))
+    await next(user)
+    await user.click(await screen.findByRole('radio', { name: 'Near right' }))
     await user.click(screen.getByRole('radio', { name: 'Left' }))
+    await user.type(screen.getByLabelText(/Your height/), '178')
+    await next(user)
+    await screen.findByRole('button', { name: 'Upload video' })
   }
+  const next = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: 'Next' }))
 
   it('asks for what is missing, then sends the details and the video', async () => {
     const create = vi.spyOn(api, 'createSession').mockResolvedValue(session({ id: 'new' }))
     const send = vi.spyOn(api, 'uploadVideo').mockResolvedValue(session({ id: 'new' }))
     serve(session({ id: 'new', status: 'queued' }))
     const { user, router } = open('/new')
-    const submit = screen.getByRole('button', { name: 'Upload video' })
-    expect(submit).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(screen.getByText('Still needed: a video')).toBeInTheDocument()
     await fill(user)
+    const submit = screen.getByRole('button', { name: 'Upload video' })
     await user.click(screen.getByRole('radio', { name: /Certain shots/ }))
     expect(submit).toBeDisabled()
     expect(screen.getByText('Still needed: at least one shot')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Víbora' }))
-    await user.type(screen.getByLabelText(/Your height/), '178')
     await user.click(submit)
 
     expect(create).toHaveBeenCalledWith({
@@ -233,6 +269,21 @@ describe('adding a video', () => {
     })
     expect(send.mock.calls[0].slice(0, 3)).toEqual(['new', clip, 'drill.mp4'])
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/sessions/new'))
+  })
+
+  it('keeps the video and the answers when going back a step', async () => {
+    const { user, router } = open('/new')
+    await fill(user)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByRole('radio', { name: 'Near right' })).toBeChecked()
+    await act(() => router.navigate(-1))
+    expect(await screen.findByText('drill.mp4')).toBeInTheDocument()
+  })
+
+  it.each(['3', '0', 'x'])('starts at the first step without a video, not at %s', async (step) => {
+    const { router } = open(`/new?step=${step}`)
+    expect(await screen.findByLabelText(/Choose a video/)).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?step=1')
   })
 
   it('removes the empty session when the upload fails, and lets the player retry', async () => {
@@ -274,15 +325,43 @@ describe('compare', () => {
       .mockImplementation(async (id, number) =>
         id === 'old' ? shot(number, 150) : shot(number, 160),
       )
-    const { user } = open('/compare')
+    open('/compare')
     expect(await screen.findByText('In range both times')).toBeInTheDocument()
     expect(loaded.mock.calls).toEqual([
       ['old', 2],
       ['recent', 7],
     ])
+    expect(screen.getByRole('combobox', { name: 'Then: video' })).toHaveValue('old')
+    expect(screen.getByRole('combobox', { name: 'Now: shot' })).toHaveValue('7')
+  })
+})
 
-    await user.click(screen.getByRole('button', { name: 'Swap then and now' }))
-    expect(screen.getByRole('combobox', { name: 'Then: session' })).toHaveValue('recent')
-    expect(screen.getByRole('combobox', { name: 'Now: shot' })).toHaveValue('2')
+describe('progress', () => {
+  it('leads with the measurements that have a good range', async () => {
+    const point = {
+      session_id: 's1',
+      recorded_on: '2026-12-01',
+      average: 150,
+      shots: 1,
+      in_range: 1,
+      low: 140,
+      high: 170,
+    }
+    vi.spyOn(api, 'sessions').mockResolvedValue([])
+    vi.spyOn(api, 'history').mockResolvedValue({
+      is_sample: false,
+      shot_types: [{ type: 'bandeja', sessions: 1, shots: 1 }],
+      shot_type: 'bandeja',
+      sessions: [{ id: 's1', title: 'Mine', recorded_on: '2026-12-01', shots: 1 }],
+      measures: [
+        { key: 'ball_height', points: [{ ...point, low: null, high: null, in_range: null }] },
+        { key: 'elbow_angle', points: [point] },
+      ],
+    })
+    open('/history')
+    const more = (await screen.findByText('1 more, without a good range')).closest('details')!
+    expect(more).not.toHaveAttribute('open')
+    expect(within(more).getByText('Ball height')).toBeInTheDocument()
+    expect(within(more).queryByText('Elbow angle')).not.toBeInTheDocument()
   })
 })
