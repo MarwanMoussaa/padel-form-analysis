@@ -383,6 +383,7 @@ small {
 
 /* Text fields */
 input[type='text'],
+input[type='number'],
 input[type='date'] {
   width: 100%;
   min-height: 48px;
@@ -397,8 +398,12 @@ input[type='date'] {
   gap: 6px;
   font-weight: 620;
 }
-.field input {
+.field input,
+.field small {
   font-weight: 400;
+}
+.field small {
+  color: var(--ink-soft);
 }
 
 dialog {

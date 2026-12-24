@@ -109,6 +109,20 @@ describe('a report', () => {
     expect(screen.getByText(/^Shot 2, bandeja/)).toBeInTheDocument()
   })
 
+  it('never says there is nothing to fix while a fix is unsure', async () => {
+    const unsure = fix('Turn more', [1, 2], { certainty: 'not_sure' })
+    const report = session({ shots: [shot(1, 100), shot(2, 110)], fixes: [unsure] })
+    serve(report)
+    open('/sessions/s1')
+    expect(await screen.findByRole('heading', { name: 'Not sure' })).toBeInTheDocument()
+    expect(screen.getByText('How: Turn more')).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument()
+
+    open('/')
+    expect(await screen.findByRole('heading', { name: 'Turn more' })).toBeInTheDocument()
+    expect(screen.getByText('Not sure yet, but seen in 2 of 2 bandejas.')).toBeInTheDocument()
+  })
+
   it('still shows movement when no shots were found', async () => {
     serve(session({ focus: 'movement', movement: { distance_m: 1380, net_share: 0.44 } }))
     open('/sessions/s1')
@@ -171,6 +185,7 @@ describe('adding a video', () => {
     expect(submit).toBeDisabled()
     expect(screen.getByText('Still needed: at least one shot')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Víbora' }))
+    await user.type(screen.getByLabelText(/Your height/), '178')
     await user.click(submit)
 
     expect(create).toHaveBeenCalledWith({
@@ -180,6 +195,7 @@ describe('adding a video', () => {
       camera_angle: 'back',
       player_position: 'near_right',
       handedness: 'left',
+      height_cm: 178,
       focus: 'shots',
       shot_types: ['vibora'],
     })

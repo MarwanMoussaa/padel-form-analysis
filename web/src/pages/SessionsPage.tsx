@@ -81,10 +81,12 @@ function SessionRow({ session }: { session: SessionSummary }) {
 
 function Latest({ session }: { session: SessionDetail }) {
   // Fixes keep their place in the report, so a link can open the right one
-  const [first, ...others] = session.fixes
-    .map((fix, i) => ({ ...fix, link: `/sessions/${session.id}?fix=${i + 1}` }))
-    .filter((fix) => fix.certainty === 'sure')
-    .slice(0, 3)
+  const fixes = session.fixes.map((fix, i) => ({
+    ...fix,
+    link: `/sessions/${session.id}?fix=${i + 1}`,
+  }))
+  const sure = fixes.filter((fix) => fix.certainty === 'sure')
+  const [first, ...others] = (sure.length > 0 ? sure : fixes).slice(0, 3)
   const number = first ? clearestExample(first, session.shots) : session.shots[0]?.number
   return (
     <section className="panel latest">
@@ -97,7 +99,8 @@ function Latest({ session }: { session: SessionDetail }) {
           <>
             <p className="latest-how">{first.how}</p>
             <p>
-              Your most important fix, seen in {first.shot_numbers.length} of{' '}
+              {first.certainty === 'sure' ? 'Your most important fix,' : 'Not sure yet, but'} seen
+              in {first.shot_numbers.length} of{' '}
               {plural(
                 session.shots.filter((shot) => shot.type === first.shot_type).length,
                 SHOT_NAMES[first.shot_type].toLowerCase(),

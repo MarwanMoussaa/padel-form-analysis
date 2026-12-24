@@ -294,7 +294,7 @@ export interface components {
          * MeasureKey
          * @enum {string}
          */
-        MeasureKey: "contact_height" | "elbow_angle" | "knee_angle" | "shoulder_turn" | "contact_in_front" | "set_before_contact" | "ball_height" | "ball_distance" | "ball_direction";
+        MeasureKey: "contact_height" | "elbow_angle" | "knee_angle" | "shoulder_turn" | "turn_moving_back" | "hip_height" | "set_before_contact" | "backswing_height" | "elbow_height" | "free_hand_height" | "move_forward" | "contact_in_front" | "ball_height" | "ball_distance" | "ball_direction";
         /** Measurement */
         Measurement: {
             key: components["schemas"]["MeasureKey"];
@@ -337,6 +337,8 @@ export interface components {
             camera_angle: components["schemas"]["CameraAngle"];
             player_position: components["schemas"]["PlayerPosition"];
             handedness: components["schemas"]["Handedness"];
+            /** Height Cm */
+            height_cm?: number | null;
             /** @default everything */
             focus: components["schemas"]["Focus"];
             /**
@@ -360,6 +362,8 @@ export interface components {
             camera_angle: components["schemas"]["CameraAngle"];
             player_position: components["schemas"]["PlayerPosition"];
             handedness: components["schemas"]["Handedness"];
+            /** Height Cm */
+            height_cm: number | null;
             focus: components["schemas"]["Focus"];
             /** Shot Types */
             shot_types: components["schemas"]["ShotType"][];
@@ -400,6 +404,8 @@ export interface components {
             camera_angle: components["schemas"]["CameraAngle"];
             player_position: components["schemas"]["PlayerPosition"];
             handedness: components["schemas"]["Handedness"];
+            /** Height Cm */
+            height_cm: number | null;
             focus: components["schemas"]["Focus"];
             /** Shot Types */
             shot_types: components["schemas"]["ShotType"][];

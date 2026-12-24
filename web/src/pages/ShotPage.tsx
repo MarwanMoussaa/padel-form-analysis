@@ -93,9 +93,27 @@ function ShotReport({ session, index }: { session: SessionDetail; index: number 
           </section>
           <MeasureList title="Body" items={inGroup('body')} />
           <MeasureList title="Ball" items={inGroup('ball')} />
+          {shot.measurements.some((m) => m.low != null || m.high != null) && <RangeSource />}
         </div>
       </div>
     </div>
+  )
+}
+
+/** The credit that the dataset's licence asks for. */
+function RangeSource() {
+  return (
+    <p className="soft source">
+      Good ranges were calculated from professional shots in{' '}
+      <a href="https://doi.org/10.5281/zenodo.14653706" target="_blank" rel="noreferrer">
+        PadelTracker100
+      </a>{' '}
+      by Bada-Nerín and others (
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+        CC BY 4.0
+      </a>
+      ), and scaled to your height.
+    </p>
   )
 }
 

@@ -48,7 +48,13 @@ def test_new_session_waits_for_its_video(client):
     assert session["status"] == "awaiting_video"
     assert session["camera_angle"] == "back"
     assert session["focus"] == "everything"
+    assert session["height_cm"] is None
     assert [row["id"] for row in client.get("/api/sessions").json()] == [session["id"]]
+
+
+def test_height_is_kept(client):
+    session = create(client, height_cm=182)
+    assert client.get(f"/api/sessions/{session['id']}").json()["height_cm"] == 182
 
 
 def test_sessions_are_listed_newest_recording_first(client):
@@ -66,6 +72,7 @@ def test_sessions_are_listed_newest_recording_first(client):
         {"focus": "movement", "shot_types": ["bandeja"]},
         {"shot_types": ["moonball"], "focus": "shots"},
         {"player_position": "umpire"},
+        {"height_cm": 18},
     ],
 )
 def test_bad_session_details_are_refused(client, changes):

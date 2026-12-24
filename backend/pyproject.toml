@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic",
     "fastapi",
+    "numpy",
     "pydantic-settings",
     "sqlalchemy",
     "uvicorn[standard]",
@@ -19,7 +20,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["app", "app.migrations", "app.migrations.versions"]
+packages = ["app", "app.form", "app.migrations", "app.migrations.versions"]
+
+[tool.setuptools.package-data]
+"app.form" = ["ranges.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

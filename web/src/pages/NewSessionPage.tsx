@@ -20,23 +20,28 @@ import type {
 } from '../core/types'
 
 const HAND_KEY = 'padel-hand'
+const HEIGHT_KEY = 'padel-height'
 
-// Storage can be switched off in the browser. Then the player just picks the hand again.
-function rememberedHand(): Handedness | null {
+// Storage can be switched off in the browser. Then the player just fills these in again.
+function remembered(key: string): string {
   try {
-    const hand = localStorage.getItem(HAND_KEY)
-    return hand === 'left' || hand === 'right' ? hand : null
+    return localStorage.getItem(key) ?? ''
   } catch {
-    return null
+    return ''
   }
 }
 
-function rememberHand(hand: Handedness) {
+function remember(key: string, value: string) {
   try {
-    localStorage.setItem(HAND_KEY, hand)
+    localStorage.setItem(key, value)
   } catch {
     // Nothing to do, see above
   }
+}
+
+function rememberedHand(): Handedness | null {
+  const hand = remembered(HAND_KEY)
+  return hand === 'left' || hand === 'right' ? hand : null
 }
 
 export function NewSessionPage() {
@@ -47,6 +52,7 @@ export function NewSessionPage() {
   const [camera, setCamera] = useState<CameraAngle>('back')
   const [position, setPosition] = useState<PlayerPosition | null>(null)
   const [hand, setHand] = useState(rememberedHand)
+  const [height, setHeight] = useState(() => remembered(HEIGHT_KEY))
   const [focus, setFocus] = useState<Focus>('everything')
   const [types, setTypes] = useState<ShotType[]>([])
   const upload = useUpload()
@@ -67,7 +73,8 @@ export function NewSessionPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    rememberHand(hand!)
+    remember(HAND_KEY, hand!)
+    remember(HEIGHT_KEY, height)
     void upload.start(
       file!,
       async () => {
@@ -78,6 +85,7 @@ export function NewSessionPage() {
           camera_angle: camera,
           player_position: position!,
           handedness: hand!,
+          height_cm: height ? Number(height) : null,
           focus,
           shot_types: focus === 'shots' ? types : [],
         })
@@ -160,6 +168,18 @@ export function NewSessionPage() {
                 { value: 'left', title: 'Left' },
               ]}
             />
+            <label className="field height">
+              Your height in cm (optional)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={100}
+                max={230}
+                value={height}
+                onChange={(event) => setHeight(event.target.value)}
+              />
+              <small>Makes distances and good ranges fit your body.</small>
+            </label>
           </Step>
           <Step number={3} title="What to analyse" done={focus !== 'shots' || types.length > 0}>
             <Choice

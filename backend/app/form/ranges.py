@@ -1,0 +1,110 @@
+"""Good ranges, calculated from measured professional shots.
+
+Usage: python -m app.form.ranges [path/to/shots.csv]
+
+Reads `reference/pro_shots.csv` unless told otherwise, and rewrites `ranges.json`. To learn from
+more shots, add rows measured by `measure_shot`, with lengths scaled to a player 1.80 m tall.
+"""
+
+import csv
+import json
+import sys
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+
+from app.form.rules import LENGTHS, RULES, Percentile, Rule
+from app.schemas import MeasureKey, ShotType
+
+SHOTS = Path(__file__).parents[2] / "reference" / "pro_shots.csv"
+RESULT = Path(__file__).with_name("ranges.json")
+REFERENCE_HEIGHT = 1.8
+
+# Shots after the glass were not labelled apart, so they are in with the others
+SAME_SHOTS = {
+    ShotType.FOREHAND_OFF_GLASS: ShotType.FOREHAND,
+    ShotType.BACKHAND_OFF_GLASS: ShotType.BACKHAND,
+}
+
+
+@dataclass(frozen=True)
+class Range:
+    low: float | None
+    high: float | None
+
+
+def good_range(type_: ShotType, measure: MeasureKey, height: float) -> Range:
+    """The good range for a player this many metres tall."""
+    found = _stored()[SAME_SHOTS.get(type_, type_)][measure]
+    size = growth(measure, height)
+    low, high = (None if end is None else end * size for end in (found["low"], found["high"]))
+    return Range(low, high)
+
+
+def growth(measure: MeasureKey, height: float) -> float:
+    """How much larger a limit is for this player than for one 1.80 m tall."""
+    return height / REFERENCE_HEIGHT if measure in LENGTHS else 1
+
+
+@cache
+def _stored() -> dict[str, dict[str, dict[str, float | None]]]:
+    return json.loads(RESULT.read_text(encoding="utf-8"))["shots"]
+
+
+def calculate(rows: list[dict[str, str]]) -> dict[str, dict[str, dict[str, object]]]:
+    shots = {}
+    for type_, rules in RULES.items():
+        if type_ in SAME_SHOTS:
+            continue
+        mine = [row for row in rows if row["shot"] == type_]
+        shots[type_.value] = {rule.measure.value: _summary(rule, mine) for rule in rules}
+    return shots
+
+
+def _summary(rule: Rule, rows: list[dict[str, str]]) -> dict[str, object]:
+    values = np.array([float(row[rule.measure]) for row in rows if row[rule.measure]])
+    low = _end(rule.low, values)
+    high = _end(rule.high, values)
+    flagged = np.zeros(len(values), bool)
+    if rule.too_low:
+        if not rule.too_low.beyond <= low:
+            raise ValueError(f"the {rule.measure} limit is inside the good range")
+        flagged |= values < rule.too_low.beyond
+    if rule.too_high:
+        if not rule.too_high.beyond >= high:
+            raise ValueError(f"the {rule.measure} limit is inside the good range")
+        flagged |= values > rule.too_high.beyond
+    inside = (low is None or values >= low) & (high is None or values <= high)
+    return {
+        "low": low,
+        "high": high,
+        "professional_shots": len(values),
+        "share_in_range": round(float(inside.mean()), 2),
+        "share_flagged": round(float(flagged.mean()), 2),
+    }
+
+
+def _end(end: Percentile | float | None, values: np.ndarray) -> float | None:
+    if not isinstance(end, Percentile):
+        return end
+    exact = float(np.percentile(values, end.percent)) + end.correct
+    return round(round(exact / end.step) * end.step, 2)
+
+
+def main(source: Path) -> None:
+    with source.open(newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    result = {
+        "about": "Calculated by app/form/ranges.py. Do not edit by hand. "
+        "Lengths are for a player 1.80 m tall.",
+        "source": "PadelTracker100, https://doi.org/10.5281/zenodo.14653706, CC BY 4.0. "
+        "Measured from its body and ball labels.",
+        "shots": calculate(rows),
+    }
+    RESULT.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else SHOTS)

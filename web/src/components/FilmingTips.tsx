@@ -15,7 +15,9 @@ export function FilmingTips() {
         <rect className="phone" x="117" y="122" width="26" height="14" rx="4" />
       </svg>
       <ul>
-        <li>Film from behind the back glass, in the middle and as high as you can.</li>
+        <li>
+          Film from behind the back glass, in the middle, about 3 m up and as far back as you can.
+        </li>
         <li>Keep your whole half of the court in the picture.</li>
         <li>Use 1080p at 60 frames a second, in good light.</li>
         <li>Keep the phone still, on a tripod or fixed to the fence.</li>

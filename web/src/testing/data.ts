@@ -52,6 +52,7 @@ export function session(changes: Partial<SessionDetail> = {}): SessionDetail {
     camera_angle: 'back',
     player_position: 'near_left',
     handedness: 'right',
+    height_cm: null,
     focus: 'everything',
     shot_types: [],
     status: 'ready',
