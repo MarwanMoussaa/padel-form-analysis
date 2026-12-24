@@ -33,6 +33,9 @@ from app.tracks import Camera
 
 FPS, WIDTH, HEIGHT = 30, 1920, 1080
 EYES = (1, 2)
+REACH = 0.6  # metres from the wrist to a ball that is hit low
+# Found frame and real one. The ball flies past the racket in front of the player, long before it
+BY_EYE = {("M", 20050): 20061}
 
 # The paper gives the camera's place: 7.6 m high and 15.5 m behind the glass. Its tilt and zoom
 # were fitted so that players who serve stand just behind the service lines.
@@ -102,21 +105,61 @@ def segments(labels: list[str]) -> list[tuple[str, int, int]]:
     return [(labels[a], a, b - 1) for a, b in parts if labels[a] not in ("", ".", "0")]
 
 
-def contact(
-    people: list[dict[int, np.ndarray]], ball: np.ndarray, first: int, last: int
-) -> tuple[int, int, int] | None:
-    """The frame in which the ball is closest to a wrist, with the person and the wrist."""
-    closest = (0.75, None)  # metres
-    for frame in range(max(first - 2, 1), min(last + 3, len(ball) - 1)):
+def closest(
+    people: list[dict[int, np.ndarray]],
+    ball: np.ndarray,
+    frames: range,
+    racket: tuple[int, int] | None = None,
+) -> tuple[float, int, int, int] | None:
+    """Where the ball is closest to a wrist: metres, frame, person and wrist. Give the person and
+    wrist of the `racket` once known, as the free hand points at the ball before a forehand."""
+    found = None
+    for frame in frames[slice(*np.searchsorted(frames, (1, len(ball) - 1)))]:
         for person, pose in people[frame].items():
             depth = floor_depth(pose)
-            reach = CAMERA.on_plane(pose[WRISTS, :2], 1, depth) - CAMERA.on_plane(
-                ball[frame], 1, depth
+            wrists, place = (
+                CAMERA.on_plane(points, 1, depth) for points in (pose[WRISTS, :2], ball[frame])
             )
-            for wrist, distance in enumerate(np.linalg.norm(reach, axis=1)):
-                if distance < closest[0]:
-                    closest = (distance, (frame, person, wrist))
-    return closest[1]
+            for wrist, distance in enumerate(np.linalg.norm(wrists - place, axis=1)):
+                if racket in (None, (person, wrist)) and distance < (found or (0.75,))[0]:
+                    found = (float(distance), frame, person, wrist)
+    return found
+
+
+def contact(
+    people: list[dict[int, np.ndarray]],
+    ball: np.ndarray,
+    segment: tuple[str, int, int],
+    racket: tuple[int, int],
+) -> int | None:
+    """The frame of the hit, given the person and wrist of the racket. Compared with the videos by
+    eye, it was within 2 frames in 132 of 133 hits. BY_EYE corrects the other one."""
+    label, first, last = segment
+    hit = closest(people, ball, range(first - 2, last + 11), racket)
+    if not hit or hit[0] > REACH:  # Some labels end long before the hit
+        hit = closest(people, ball, range(first - 2, last + 21), racket)
+    if not hit or label == "Smash":
+        return hit and hit[1]
+    # A low ball can pass the hand just before or after the hit. The hit is where it turns sharply
+    turns = {hit[1]: turn(ball, hit[1])}
+    for frame in range(hit[1] - 4, hit[1] + 5):
+        near = closest(people, ball, range(frame, frame + 1), racket)
+        if near and near[0] < REACH:
+            turns[frame] = turn(ball, frame)
+    sharpest = max(turns, key=turns.get)
+    return sharpest if turns[sharpest] >= 2 * turns[hit[1]] > 0 else hit[1]
+
+
+def turn(ball: np.ndarray, frame: int) -> float:
+    """How sharply the ball turns, in pixels per frame. 0 if too little of it was seen."""
+    speeds = []
+    for part in (np.arange(frame - 3, frame + 1), np.arange(frame, frame + 4)):
+        part = part[(part >= 0) & (part < len(ball))]
+        part = part[np.isfinite(ball[part, 0])]
+        if len(part) < 3:
+            return 0
+        speeds.append(np.polyfit(part - frame, ball[part] * [WIDTH, HEIGHT], 1)[0])
+    return float(np.linalg.norm(speeds[1] - speeds[0]))
 
 
 def floor_depth(pose: np.ndarray) -> float:
@@ -129,39 +172,46 @@ def shots_in(folder: Path, final: str) -> list[dict[str, object]]:
     found = []
     for label, first, last in segments(labels):
         if label in ("Forehand", "Backhand", "Smash"):
-            hit = contact(people, ball, first, last)
-            if hit and floor_depth(people[hit[0]][hit[1]]) < 9.5:
-                found.append((label, *hit))
+            hit = closest(people, ball, range(first - 2, last + 3))
+            if hit and floor_depth(people[hit[1]][hit[2]]) < 9.5:
+                found.append(((label, first, last), *hit[1:]))
 
     # Each player's hand: the one near the ball in overheads, or the side the ball was on
     votes: dict[int, int] = defaultdict(int)
-    for label, frame, person, wrist in found:
+    for (label, _, _), frame, person, wrist in found:
         right = ball[frame, 0] > people[frame][person][HIPS, 0].mean()
         if label == "Smash":
             right = wrist == 1
         votes[person] += 1 if right == (label != "Backhand") else -1
 
-    rows = []
-    for label, frame, person, _ in found:
+    rows = {}
+    for segment, _, person, _ in found:
         # Everyone in the men's final is right-handed
         hand = Handedness.RIGHT if final == "M" or votes[person] >= 0 else Handedness.LEFT
+        frame = contact(people, ball, segment, (person, 1 if hand is Handedness.RIGHT else 0))
+        if frame is None:
+            continue
+        frame = BY_EYE.get((final, frame), frame)
         frames = np.arange(max(frame - 60, 0), min(frame + 61, len(ball)))
         missing = np.full((17, 3), np.nan)
         pose = np.array([people[f].get(person, missing) for f in frames])
         seen = np.isfinite(ball[frames, 0])
         movie = Movie(frames / FPS, pose, ball[frames], seen, CAMERA)
         now = frame - frames[0]
-        kind = shot_type(label, Moment(movie, BODIES[final], now), hand)
+        kind = shot_type(segment[0], Moment(movie, BODIES[final], now), hand)
         if kind is None:
             continue
         values = measure_shot(movie, BODIES[final], hand, kind, now)
         if MeasureKey.BALL_DISTANCE not in values:
-            continue  # The ball is on the wrong side for this label, so one of the two is wrong
-        rows.append(
-            {"source": f"PadelTracker100 {final}", "frame": frame, "shot": kind, "hand": hand}
-            | {key: round(values[key].value, 3) if key in values else "" for key in MeasureKey}
-        )
-    return rows
+            continue  # The ball is on the far side of the hips for this label. Not checked on video
+        # By frame, as two labels can lead to the same hit
+        rows[frame] = {
+            "source": f"PadelTracker100 {final}",
+            "frame": frame,
+            "shot": kind,
+            "hand": hand,
+        } | {key: round(values[key].value, 3) if key in values else "" for key in MeasureKey}
+    return list(rows.values())
 
 
 def shot_type(label: str, shot: Moment, hand: Handedness) -> ShotType | None:

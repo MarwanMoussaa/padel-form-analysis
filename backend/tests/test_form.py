@@ -239,8 +239,8 @@ def test_a_ball_out_of_reach_is_unsure_or_left_out():
     assert K.SHOULDER_TURN in far
 
 
-def test_swapped_arms_are_noticed_from_the_ball():
-    """The tracker mixes up the arms for a moment when the player is side-on."""
+def test_a_ball_at_the_free_hand_makes_the_arms_and_the_ball_unsure():
+    """Either the tracker mixed up the arms, or the ball has not reached the racket yet."""
     _, tracks = filmed(BANDEJA)
     arms = {K.ELBOW_HEIGHT, K.BACKSWING_HEIGHT, K.FREE_HAND_HEIGHT}
     before = measure(tracks, BANDEJA)
@@ -250,8 +250,10 @@ def test_swapped_arms_are_noticed_from_the_ball():
     moment = slice(CONTACT - 3, CONTACT + 4)
     pose[moment, 7:11] = pose[moment][:, [8, 7, 10, 9]]
     found = measure(tracks, BANDEJA)
-    assert not any(found[key].clear for key in arms)
-    for key in before.keys() - arms - {K.ELBOW_ANGLE}:
+    assert not any(found[key].clear for key in arms | BALL_AT_CONTACT)
+    for key in BALL_AT_CONTACT:
+        assert found[key].value == before[key].value, key
+    for key in before.keys() - arms - BALL_AT_CONTACT - {K.ELBOW_ANGLE}:
         assert found[key] == before[key], key
 
 

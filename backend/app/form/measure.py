@@ -36,7 +36,7 @@ MOVING_BACK = -0.8  # metres per second
 WRONG_SIDE = -0.25  # metres. Past this, the shot type or the moment of contact must be wrong
 REACH = 0.7  # metres from wrist to ball. Past this, the hand, the ball or the moment is in doubt
 OUT_OF_REACH = 1.2  # metres. Past this, the mark can't be the ball that was hit
-SWAPPED = 0.25  # metres that the ball is nearer to the free hand, if the arms were mixed up
+NEARER = 0.25  # metres. If the ball is this much nearer to the free hand, something is wrong
 STEEP = 0.45  # metres down per metre ahead. From higher up, depth and height get mixed up
 ASIDE = math.radians(20)  # with the camera further to the side, no turn can look like a good one
 SIDEWAYS_ERROR, HEIGHT_ERROR = 0.15, 0.1  # metres that a ball in front of the body may cause
@@ -217,11 +217,13 @@ def measure_shot(
     from_racket_hand, from_free_hand = (
         np.linalg.norm(ball - shot.joints[now, hand]) for hand in (wrist, free_wrist)
     )
-    arms_known = not from_racket_hand - from_free_hand > SWAPPED
+    # Either the tracker mixed up the arms, or this is too early and the free hand still points at
+    # the ball. No professional shot looks like this at contact
+    at_racket_hand = not from_racket_hand - from_free_hand > NEARER
     reach = np.fmin(from_racket_hand, from_free_hand)
     if reach > OUT_OF_REACH:
         ball, bounce = np.full(2, np.nan), None
-    ball_seen = shot.ball_seen[now] and reach < REACH
+    ball_seen = shot.ball_seen[now] and reach < REACH and at_racket_hand
     # In a backhand the body can hide the ball. A wrong mark on the head or belt is within reach
     in_view = ball_seen and type_ not in BACKHANDS
     ahead = 0.3 if type_ in OVERHEADS else 0.5
@@ -252,7 +254,7 @@ def measure_shot(
         (K.FREE_HAND_HEIGHT, free_wrist, free_shoulder, -1, -1 / 8),
     ):
         above = largest((up[:, joint] - up[:, base])[shot.between(start, end)])
-        clear = arms_known and level and shot.sees(joint, base, start=start, end=end)
+        clear = at_racket_hand and level and shot.sees(joint, base, start=start, end=end)
         add(key, above * 100, clear)
 
     # The shoulders look narrower the further they are turned. A camera on the side they turn to
