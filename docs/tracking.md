@@ -39,7 +39,7 @@ Measured on 2026-12-24.
 
 **Feet.** From a low camera behind the court, planted feet are recognised in 91% of frames, but 73% of the foot movement that is missed goes towards or away from the camera. Steadying the ankles helped little, so foot timing needs a side view.
 
-**Ball.** Measured with weights that have only seen badminton. Training on padel has started. After about a third of it, the weights did slightly worse than these on a match neither had seen, so they are not used.
+**Ball.** Measured with weights that have only seen badminton. Training on the women's final did not improve on them: on the men's final, which neither had seen, the trained weights found 86% of the labelled balls and these 88%. So the trained ones are not used.
 
 - On 4,000 frames of the men's final it found 88% of the labelled balls within 15 pixels, and marked something else in 2% of them. The labels miss some balls that can be seen, so marks without a label were not counted as wrong.
 - On one minute of the phone video it marked a ball in half of the frames. Nobody has labelled that video, so the share of balls it misses is not known.
