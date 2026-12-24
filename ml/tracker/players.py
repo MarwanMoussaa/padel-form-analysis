@@ -14,6 +14,8 @@ from app.schemas import PlayerPosition
 from app.tracks import COURT_LENGTH, COURT_WIDTH, Camera
 
 NET = COURT_LENGTH / 2
+NET_HEIGHT = 0.92
+AT_NET = 1.5  # metres from the net within which the feet may seem to be on the other side
 OUTSIDE = 1.0  # metres a player's feet may seem to be outside the walls
 STEP_FAR = 0.9  # largest move between two frames, in body heights, growing while unseen
 LOST = 20  # frames after which a player may turn up anywhere, and is known by their clothes
@@ -45,9 +47,25 @@ def looks_of(picture: np.ndarray, boxes: np.ndarray) -> np.ndarray:
 
 
 def feet_on_court(boxes: np.ndarray, camera: Camera, width: int, height: int) -> np.ndarray:
-    """Court x and y under the bottom middle of each box."""
+    """Court x and y under the bottom middle of each box, or NaN when that is not on the floor."""
     feet = np.c_[(boxes[:, 0] + boxes[:, 2]) / 2 / width, boxes[:, 3] / height]
     return camera.on_plane(camera.straighten(feet), 2, 0)[:, :2]
+
+
+def places_of(boxes: np.ndarray, camera: Camera, width: int, height: int) -> np.ndarray:
+    """Like `feet_on_court`, with a rough place for players whose feet the net hides.
+
+    From a low camera the net covers the legs of the far players, so their boxes end at the net.
+    They are put in the middle of the far half, which is enough to know who is on the court.
+    """
+    places = feet_on_court(boxes, camera, width, height)
+    ends = camera.straighten(np.c_[(boxes[:, 0] + boxes[:, 2]) / 2 / width, boxes[:, 3] / height])
+    at_net = camera.on_plane(ends, 1, NET)
+    beyond = ~(places[:, 1] < COURT_LENGTH + OUTSIDE)
+    cut = beyond & (at_net[:, 0] > 0) & (at_net[:, 0] < COURT_WIDTH)
+    cut &= (at_net[:, 2] > 0) & (at_net[:, 2] < NET_HEIGHT + 0.1)
+    places[cut] = camera.on_plane(ends[cut], 1, 1.5 * NET)[:, :2]
+    return places
 
 
 def on_court(places: np.ndarray) -> np.ndarray:
@@ -61,7 +79,7 @@ def follow(frames: list[People], camera: Camera, width: int, height: int) -> dic
 
     Returns the starting position of each player, with the index of the person per frame, or -1.
     """
-    places = [feet_on_court(f.boxes, camera, width, height) for f in frames]
+    places = [places_of(f.boxes, camera, width, height) for f in frames]
     kept = [np.flatnonzero(on_court(p)) for p in places]
     start = _first_full_frame(frames, places, kept)
     if start is None:
@@ -114,7 +132,8 @@ def _walk(order: range, first: list[int], index: np.ndarray, frames, places, kep
         cost = apart + size + LOOKS_WEIGHT * colour
         reach = STEP_FAR * (1 + 0.15 * np.minimum(unseen, LOST))
         # Nobody crosses the net during a rally, so a lost player is looked for on their own side
-        side = near[:, None] == (places[t][found, 1] < NET)[None]
+        depth = places[t][found, 1]
+        side = (near[:, None] == (depth < NET)[None]) | (np.abs(depth - NET) < AT_NET)[None]
         allowed = (apart < reach[:, None]) & (side | (unseen[:, None] < 3)) & (colour < OTHER_LOOKS)
         rows, cols = linear_sum_assignment(np.where(allowed, cost, 1e3))
         good = allowed[rows, cols]
@@ -138,7 +157,8 @@ def _walk(order: range, first: list[int], index: np.ndarray, frames, places, kep
             speed[i] = 0.6 * speed[i] + 0.4 * moved
             boxes[i] = new[j]
             looks[i] = 0.97 * looks[i] + 0.03 * frames[t].looks[found[j]]
-            near[i] = places[t][found[j], 1] < NET
+            if abs(depth[j] - NET) > AT_NET:
+                near[i] = depth[j] < NET
             seen[i] = True
         unseen = np.where(seen, 0, unseen + 1)
 
